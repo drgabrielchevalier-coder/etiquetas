@@ -1102,11 +1102,10 @@
     const q = queueTotals();
     return `
       <div class="ds-screen-head">
-        <div class="ds-kicker">Modo fácil · passo a passo</div>
-        <h1>O que você quer criar agora?</h1>
-        <p>Escolha uma opção. Monte fichas, agendas e capas — envie para a fila e imprima o lote de uma vez.</p>
+        <div class="ds-kicker">Central de impressos</div>
+        <h1>Escolha o ambiente de trabalho</h1>
+        <p>Monte fichas, agendas e capas. Enfileire e imprima o lote de uma vez.</p>
       </div>
-      <div class="ds-help"><strong>Dica:</strong> use <em>Enviar para a fila</em> ao revisar cada arte. Depois abra a <em>Fila de impressão</em> para revisar o lote (vários dentistas/pacientes) e imprimir tudo junto.</div>
       ${q.jobs ? `<div class="ds-queue-banner">
         <div><strong>Fila de impressão:</strong> ${q.jobs} item(ns) · ${q.sheets} folha(s)</div>
         <button type="button" class="ds-btn primary" data-ds="goto" data-screen="queue">Revisar fila →</button>
@@ -1116,35 +1115,41 @@
           <span class="ds-choice-icon" aria-hidden="true">F</span>
           <strong>Ficha de paciente</strong>
           <span>Clínico ou Ortodontia — número, nome, telefone, CPF e OBS.</span>
+          <span class="ds-badge is-ok">Disponível</span>
         </button>
         <button type="button" class="ds-choice" data-ds="start" data-kind="agenda">
           <span class="ds-choice-icon" aria-hidden="true">A</span>
           <strong>Agenda diária</strong>
           <span>CLÍNICO, ORTO ou CIRURGIA — grade para preencher à mão ou na tela.</span>
+          <span class="ds-badge is-ok">Disponível</span>
         </button>
         <button type="button" class="ds-choice" data-ds="start" data-kind="cover">
           <span class="ds-choice-icon" aria-hidden="true">C</span>
           <strong>Capa de documento</strong>
           <span>Capas de ficha e agenda (nome da capa, dentista e ano).</span>
+          <span class="ds-badge is-ok">Disponível</span>
         </button>
         <button type="button" class="ds-choice" data-ds="start" data-kind="label">
           <span class="ds-choice-icon" aria-hidden="true">E</span>
-          <strong>Etiqueta de envelope / pasta</strong>
-          <span>Preenche número, nome, telefone, CPF e OBS — o sistema formata sozinho.</span>
+          <strong>Etiqueta de envelope</strong>
+          <span>Número, nome, telefone, CPF e OBS — o sistema formata sozinho.</span>
+          <span class="ds-badge is-ok">Disponível</span>
         </button>
         <button type="button" class="ds-choice" data-ds="goto" data-screen="queue">
           <span class="ds-choice-icon" aria-hidden="true">Q</span>
           <strong>Fila de impressão</strong>
           <span>${q.jobs ? `${q.jobs} na fila · ${q.sheets} folha(s) no lote.` : 'Ainda vazia — envie artes pela tela de revisão.'}</span>
+          <span class="ds-badge ${q.jobs ? 'is-ok' : ''}">${q.jobs ? 'Com itens' : 'Vazia'}</span>
         </button>
         <button type="button" class="ds-choice" data-ds="goto" data-screen="settings">
           <span class="ds-choice-icon" aria-hidden="true">P</span>
           <strong>Papel e impressão</strong>
-          <span>Defina papel padrão, margens e cópias. Agora: ${esc(state.print.paper)}.</span>
+          <span>Papel padrão, margens e cópias. Agora: ${esc(state.print.paper)}.</span>
+          <span class="ds-badge">Ajustes</span>
         </button>
       </div>
       <div class="ds-actions">
-        <button type="button" class="ds-btn soft" data-ds="goto" data-screen="my-arts">Minhas artes salvas (${customs.length})</button>
+        <button type="button" class="ds-btn soft" data-ds="goto" data-screen="my-arts">Minhas artes (${customs.length})</button>
         <button type="button" class="ds-btn soft" data-ds="goto" data-screen="create">Criar arte nova</button>
       </div>`;
   }
@@ -1171,18 +1176,19 @@
     return `
       ${stepsHtml('pick')}
       <div class="ds-screen-head">
-        <div class="ds-kicker">Passo 1 de 3</div>
+        <div class="ds-kicker">Passo 1 de 3 · modelos</div>
         <h1>${esc(title)}</h1>
         <p>${esc(hint)}</p>
       </div>
       <div class="ds-choice-grid templates">
         ${list.map((t) => {
           const [w, h] = paperSize(t, { ...state.print, paper: t.paper === 'custom' ? 'custom' : t.paper, customW: t.widthMm, customH: t.heightMm });
+          const paperLabel = t.paper === 'custom' ? `${t.widthMm || '?'}×${t.heightMm || '?'} mm` : t.paper;
           return `<button type="button" class="ds-choice template ${t.featured ? 'is-featured' : ''}" data-ds="pick" data-id="${esc(t.id)}">
-            <div class="ds-mini-preview" aria-hidden="true"><div class="ds-mini-sheet ${t.kind === 'cover' || t.kind === 'agenda' ? 'cover' : ''} ${String(t.layout || '').startsWith('form-') || String(t.layout || '').startsWith('ar-') ? 'formish' : ''}"><b>${esc(kindLabel(t.kind))}</b><span>${Math.round(w)}×${Math.round(h)} mm</span></div></div>
+            <span class="ds-choice-icon" aria-hidden="true">${esc(kindLabel(t.kind).slice(0, 1))}</span>
             <strong>${esc(t.name)}</strong>
-            <span>${esc(t.blurb || '')}</span>
-            <span class="ds-badge">${t.featured ? 'Recomendado · ' : ''}${t.custom ? 'Arte da clínica' : 'Modelo pronto'} · ${esc(t.paper === 'custom' ? `${t.widthMm||'?'}×${t.heightMm||'?'} mm` : t.paper)}</span>
+            <span>${esc(t.blurb || `${Math.round(w)}×${Math.round(h)} mm`)}</span>
+            <span class="ds-badge ${t.featured ? 'is-ok' : ''}">${t.featured ? 'Recomendado · ' : ''}${t.custom ? 'Arte da clínica' : 'Modelo pronto'} · ${esc(paperLabel)}</span>
           </button>`;
         }).join('')}
       </div>
