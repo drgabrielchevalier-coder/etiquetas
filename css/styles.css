@@ -415,10 +415,19 @@ body.doc-studio-body{
 .ar-agenda-tooth::before,.ar-agenda-tooth::after{
   content:"";height:.35mm;width:14mm;background:var(--ar-gold);
 }
+.ar-agenda.is-orto .ar-agenda-tooth::before,.ar-agenda.is-orto .ar-agenda-tooth::after{width:18mm}
+.ar-agenda-specialty{
+  margin-top:1.2mm;font-size:14pt;font-weight:800;letter-spacing:.12em;color:var(--ar-navy);
+}
 .ar-cat-pill{
   display:inline-block;padding:.6mm 2mm;border:0.3mm solid var(--ar-gold);border-radius:999px;
   font-size:7pt;letter-spacing:.1em;color:var(--ar-navy);font-weight:750;
 }
+.ar-agenda-table.dense td{height:5mm;font-size:6.5pt}
+.ar-agenda-table.dense .ar-td-time{font-size:6.5pt}
+.ar-agenda-table.dense .ar-td-confirm .ar-c{width:2.6mm;height:2.6mm;margin:0 .3mm}
+.ar-agenda.is-orto .ar-notes-lines{height:16mm}
+.ar-agenda.is-orto .ar-agenda-head{gap:2mm}
 .ar-agenda-dentist{margin-top:1.5mm;font-size:8pt;color:#445;font-weight:600}
 .ar-agenda-meta{font-size:8pt}
 .ar-agenda-date{font-weight:700;margin-bottom:1.5mm}
@@ -512,6 +521,23 @@ body.doc-studio-body{
 @media print{
   .ar-ficha{box-shadow:none;border-radius:0}
 }
+
+/* Dias de atendimento */
+.ds-field-label{display:block;font-size:14px;font-weight:650;margin-bottom:8px;color:var(--ds-ink)}
+.ds-field-hint{display:block;margin-top:8px;font-size:13px;color:var(--ds-muted);line-height:1.35}
+.ds-weekday-picks{display:flex;flex-wrap:wrap;gap:8px}
+.ds-weekday-chip{
+  display:inline-flex;align-items:center;gap:0;min-height:44px;padding:0;
+  border:2px solid var(--ds-line);border-radius:12px;background:#fff;cursor:pointer;
+  font:inherit;font-weight:650;color:var(--ds-muted);user-select:none;
+}
+.ds-weekday-chip input{position:absolute;opacity:0;pointer-events:none}
+.ds-weekday-chip span{padding:10px 14px}
+.ds-weekday-chip.is-on{
+  border-color:var(--ds-green);background:var(--ds-mint);color:var(--ds-green-dark);
+  box-shadow:inset 0 0 0 1px #16857744;
+}
+.ds-weekday-chip:focus-within{outline:3px solid #64bcaf;outline-offset:2px}
 
 /* Agenda — intervalo de datas / multi-folha */
 .ds-agenda-summary{

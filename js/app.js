@@ -55,6 +55,13 @@
     { key: 'dateFrom', label: 'De (data inicial) *', type: 'date', required: true },
     { key: 'dateTo', label: 'Até (data final) *', type: 'date', required: true },
     {
+      key: 'serviceDays',
+      label: 'Dias de atendimento *',
+      type: 'weekdays',
+      required: true,
+      full: true
+    },
+    {
       key: 'period',
       label: 'Período *',
       type: 'select',
@@ -124,11 +131,13 @@
     {
       id: 'agenda-orto',
       kind: 'agenda',
-      name: 'Agenda diária — ORTO',
-      blurb: 'Agenda da ortodontia no visual navy e dourado.',
+      name: 'Agenda diária — ORTODONTIA',
+      blurb: 'Folhas de ortodontia: horários de 10 em 10 min (SEG–SÁB).',
       paper: 'A4',
       layout: 'ar-agenda',
-      category: 'ORTO',
+      category: 'ORTODONTIA',
+      schedule: 'orto',
+      featured: true,
       fields: AGENDA_FIELDS
     },
     {
@@ -516,23 +525,57 @@
     return map[code] || code;
   }
 
-  function expandDateRange(fromIso, toIso) {
+  function parseServiceDays(raw, schedule) {
+    const allowed = weekdayOptions(schedule);
+    const parts = String(raw || '')
+      .split(/[,;\s]+/)
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean);
+    const picked = parts.filter((d) => allowed.includes(d));
+    // unique preserve order of allowed
+    return allowed.filter((d) => picked.includes(d));
+  }
+
+  function defaultServiceDays(schedule) {
+    return weekdayOptions(schedule).join(',');
+  }
+
+  function expandDateRange(fromIso, toIso, opts = {}) {
     const from = parseIsoLocal(fromIso);
     const to = parseIsoLocal(toIso);
-    if (!from || !to) return { days: [], error: 'Informe as datas inicial e final.' };
-    if (to < from) return { days: [], error: 'A data final precisa ser igual ou depois da inicial.' };
+    if (!from || !to) return { days: [], error: 'Informe as datas inicial e final.', skipped: 0 };
+    if (to < from) return { days: [], error: 'A data final precisa ser igual ou depois da inicial.', skipped: 0 };
+    const allow = Array.isArray(opts.allowedWeekdays) && opts.allowedWeekdays.length
+      ? new Set(opts.allowedWeekdays)
+      : null;
+    if (allow && allow.size === 0) {
+      return { days: [], error: 'Marque pelo menos um dia de atendimento.', skipped: 0 };
+    }
     const days = [];
+    let skipped = 0;
     const cur = new Date(from.getFullYear(), from.getMonth(), from.getDate());
     while (cur <= to) {
-      const iso = isoFromLocalDate(cur);
       const weekday = weekdayCodeFromDate(cur);
+      if (allow && !allow.has(weekday)) {
+        skipped += 1;
+        cur.setDate(cur.getDate() + 1);
+        continue;
+      }
+      const iso = isoFromLocalDate(cur);
       days.push({ iso, weekday, label: `${formatDateBr(iso)} · ${weekdayLongPt(weekday)}` });
       if (days.length > AGENDA_MAX_DAYS) {
-        return { days: [], error: `O intervalo pode ter no máximo ${AGENDA_MAX_DAYS} dias.` };
+        return { days: [], error: `O intervalo pode ter no máximo ${AGENDA_MAX_DAYS} dias de atendimento na agenda.`, skipped };
       }
       cur.setDate(cur.getDate() + 1);
     }
-    return { days, error: '' };
+    if (!days.length) {
+      return {
+        days: [],
+        error: 'Nenhum dia de atendimento cai nesse intervalo. Ajuste as datas ou os dias marcados.',
+        skipped
+      };
+    }
+    return { days, error: '', skipped };
   }
 
   function agendaPeriods(period) {
@@ -541,9 +584,21 @@
     return ['manha'];
   }
 
-  function buildAgendaPageSpecs(values) {
-    const range = expandDateRange(values.dateFrom, values.dateTo);
-    if (range.error) return { pages: [], error: range.error };
+  function periodSheetLabel(period, schedule) {
+    if (schedule === 'orto') {
+      return period === 'tarde' ? 'Tarde (14:30–18:50)' : 'Manhã (08:00–14:20)';
+    }
+    return period === 'tarde' ? 'Tarde' : 'Manhã';
+  }
+
+  function buildAgendaPageSpecs(values, tpl) {
+    const schedule = tpl?.schedule || 'clinico';
+    const serviceDays = parseServiceDays(values.serviceDays, schedule);
+    if (!serviceDays.length) {
+      return { pages: [], error: 'Marque pelo menos um dia de atendimento.', skipped: 0, schedule, serviceDays: [] };
+    }
+    const range = expandDateRange(values.dateFrom, values.dateTo, { allowedWeekdays: serviceDays });
+    if (range.error) return { pages: [], error: range.error, skipped: range.skipped || 0, schedule, serviceDays };
     const periods = agendaPeriods(values.period);
     const pages = [];
     range.days.forEach((day) => {
@@ -554,11 +609,19 @@
           period,
           dentist: values.dentist || '',
           agendaPaper: values.agendaPaper || 'A4',
-          label: `${day.label} · ${period === 'tarde' ? 'Tarde' : 'Manhã'}`
+          schedule,
+          label: `${day.label} · ${periodSheetLabel(period, schedule)}`
         });
       });
     });
-    return { pages, error: '', dayCount: range.days.length };
+    return {
+      pages,
+      error: '',
+      dayCount: range.days.length,
+      skipped: range.skipped || 0,
+      schedule,
+      serviceDays
+    };
   }
 
   function agendaValuesForPage(base, page) {
@@ -591,14 +654,33 @@
     return `<svg class="ar-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icons[name] || icons.user}</svg>`;
   }
 
-  function agendaSlots(period) {
+  function buildTimeSlots(startH, startM, endH, endM, stepMin) {
+    const slots = [];
+    let m = startH * 60 + startM;
+    const end = endH * 60 + endM;
+    while (m <= end) {
+      const hh = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      slots.push(`${hh}:${mm}`);
+      m += stepMin;
+    }
+    return slots;
+  }
+
+  function agendaSlots(period, schedule) {
+    if (schedule === 'orto') {
+      // Folhas de referência: 1ª 08:00–14:20 · 2ª 14:30–18:50 (10 em 10 min)
+      if (period === 'tarde') return buildTimeSlots(14, 30, 18, 50, 10);
+      return buildTimeSlots(8, 0, 14, 20, 10);
+    }
     if (period === 'tarde') {
       return ['13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00'];
     }
     return ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '13:00'];
   }
 
-  function weekdayOptions() {
+  function weekdayOptions(schedule) {
+    if (schedule === 'orto') return ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
     return ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
   }
 
@@ -641,14 +723,16 @@
   }
 
   function renderArAgenda(tpl, byKey) {
+    const schedule = tpl.schedule || 'clinico';
+    const isOrto = schedule === 'orto';
     const period = byKey.period === 'tarde' ? 'tarde' : 'manha';
-    const slots = agendaSlots(period);
+    const slots = agendaSlots(period, schedule);
     const day = String(byKey.weekday || '').toUpperCase();
     const cat = esc(tpl.category || 'CLÍNICO');
     const dateShow = byKey.agendaDate || '';
-    const days = weekdayOptions().map((d) => `<label class="ar-day ${day === d ? 'is-on' : ''}"><span class="ar-day-box">${day === d ? '✓' : ''}</span>${d}</label>`).join('');
-    const rows = slots.map((t) => {
-      const dual = [0, 1].map(() => `<tr>
+    const days = weekdayOptions(schedule).map((d) => `<label class="ar-day ${day === d ? 'is-on' : ''}"><span class="ar-day-box">${day === d ? '✓' : ''}</span>${d}</label>`).join('');
+    const rowsPerSlot = isOrto ? 1 : 2;
+    const rows = slots.map((t) => Array.from({ length: rowsPerSlot }, () => `<tr>
         <td class="ar-td-time">${esc(t)}</td>
         <td class="ar-td-fill"></td>
         <td class="ar-td-fill"></td>
@@ -656,10 +740,15 @@
         <td class="ar-td-confirm">
           <span class="ar-c green"></span><span class="ar-c red"></span><span class="ar-c blue"></span><span class="ar-c orange"></span>
         </td>
-      </tr>`).join('');
-      return dual;
-    }).join('');
-    return `<div class="ar-agenda">
+      </tr>`).join('')).join('');
+    const showNotes = isOrto ? period === 'tarde' : period === 'manha';
+    const titleBlock = isOrto
+      ? `<h1>AGENDA DIÁRIA</h1>
+          <div class="ar-agenda-tooth">${iconSvg('tooth')}</div>
+          <div class="ar-agenda-specialty">${cat}</div>`
+      : `<h1>AGENDA DIÁRIA</h1>
+          <div class="ar-agenda-tooth">${iconSvg('tooth')}<span class="ar-cat-pill">${cat}</span></div>`;
+    return `<div class="ar-agenda ${isOrto ? 'is-orto' : 'is-clinico'}">
       <header class="ar-agenda-head">
         <div class="ar-agenda-brand">
           ${brandMarkSvg('ar-mark gold')}
@@ -667,8 +756,7 @@
           <div class="ar-tag gold">${esc(BRAND.tagline)}</div>
         </div>
         <div class="ar-agenda-title">
-          <h1>AGENDA DIÁRIA</h1>
-          <div class="ar-agenda-tooth">${iconSvg('tooth')}<span class="ar-cat-pill">${cat}</span></div>
+          ${titleBlock}
           ${byKey.dentist ? `<div class="ar-agenda-dentist">Dentista: ${esc(byKey.dentist)}</div>` : ''}
         </div>
         <div class="ar-agenda-meta">
@@ -682,19 +770,19 @@
           </div>
         </div>
       </header>
-      <table class="ar-agenda-table">
+      <table class="ar-agenda-table ${isOrto ? 'dense' : ''}">
         <thead>
           <tr>
             <th>${iconSvg('clock')} HORA</th>
             <th>${iconSvg('user')} NOME DO PACIENTE</th>
             <th>${iconSvg('clipboard')} PROCEDIMENTO / SERVIÇO</th>
             <th>${iconSvg('phone')} TELEFONE</th>
-            <th>CONFIRMAÇÃO</th>
+            <th>CONFIRMAÇÃO DA CONSULTA</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
       </table>
-      ${period === 'manha' ? `<section class="ar-notes"><h2>ANOTAÇÕES DO DIA</h2><div class="ar-notes-lines" aria-hidden="true"></div></section>` : ''}
+      ${showNotes ? `<section class="ar-notes"><h2>ANOTAÇÕES DO DIA</h2><div class="ar-notes-lines" aria-hidden="true"></div></section>` : ''}
       <footer class="ar-agenda-foot">${brandMarkSvg('ar-mark gold small')}</footer>
     </div>`;
   }
@@ -870,8 +958,8 @@
     </div>`;
   }
 
-  function agendaDaysSummaryHtml(values) {
-    const spec = buildAgendaPageSpecs(values || {});
+  function agendaDaysSummaryHtml(values, tpl) {
+    const spec = buildAgendaPageSpecs(values || {}, tpl);
     if (spec.error) {
       return `<div class="ds-agenda-summary is-warn"><strong>Atenção:</strong> ${esc(spec.error)}</div>`;
     }
@@ -887,14 +975,19 @@
     });
     const periodLabel = values.period === 'tarde' ? 'só tarde' : values.period === 'ambos' ? 'manhã e tarde' : 'só manhã';
     const paper = values.agendaPaper || 'A4';
+    const skipNote = spec.skipped ? ` · ${spec.skipped} dia(s) fora do atendimento` : '';
+    const slotNote = spec.schedule === 'orto' ? ' · horários de 10 em 10 min' : '';
+    const daysNote = (spec.serviceDays && spec.serviceDays.length)
+      ? ` · atende: ${spec.serviceDays.join(', ')}`
+      : '';
     return `<div class="ds-agenda-summary">
-      <strong>${spec.dayCount} dia(s)</strong> · <strong>${spec.pages.length} folha(s)</strong> · período: ${esc(periodLabel)} · papel: ${esc(paper)}
+      <strong>${spec.dayCount} dia(s)</strong> · <strong>${spec.pages.length} folha(s)</strong> · período: ${esc(periodLabel)} · papel: ${esc(paper)}${esc(daysNote)}${esc(skipNote)}${esc(slotNote)}
       <ul>${dayLabels.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
     </div>`;
   }
 
   function agendaPreviewStackHtml(tpl, values, opts = {}) {
-    const spec = buildAgendaPageSpecs(values || {});
+    const spec = buildAgendaPageSpecs(values || {}, tpl);
     if (spec.error || !spec.pages.length) {
       const [w, h] = paperSize(tpl, state.print, values);
       const empty = `<div class="ar-agenda ar-agenda-empty"><p>Informe o intervalo de datas para gerar a prévia.</p><p>${Math.round(w)} × ${Math.round(h)} mm</p></div>`;
@@ -1015,23 +1108,31 @@
     if (!tpl) return homeScreen();
     const fields = tpl.fields || [];
     const isAgenda = tpl.layout === 'ar-agenda';
+    const isOrto = tpl.schedule === 'orto';
     const live = String(tpl.layout || '').startsWith('form-') || String(tpl.layout || '').startsWith('ar-') || tpl.id === 'cover-patient-folder';
     const help = isAgenda
-      ? `<strong>Modelo:</strong> ${esc(tpl.name)}. Escolha de qual dia até qual dia — o sistema marca sozinho cada data e o dia da semana.`
+      ? `<strong>Modelo:</strong> ${esc(tpl.name)}. Marque os <em>dias de atendimento</em> do profissional — o calendário adapta só esses dias na janela escolhida.${isOrto ? ' Ortodontia: horários de 10 em 10 min (SEG–SÁB).' : ''}`
       : `<strong>Modelo:</strong> ${esc(tpl.name)}. Nome do paciente sai em letras maiúsculas na impressão — não precisa digitar CAPS LOCK.`;
     const lead = isAgenda
-      ? 'Informe o intervalo, o período (manhã / tarde / ambos), o papel e o dentista. A grade das consultas fica em branco para preencher na impressão.'
+      ? 'Informe o intervalo, marque os dias em que o profissional atende, o período, o papel e o dentista. A lista e a prévia atualizam sozinhas.'
       : 'Campos com * são obrigatórios.';
     const liveHtml = isAgenda
       ? agendaPreviewStackHtml(tpl, state.fields, { id: 'ds-live-sheet', limit: 2 })
       : sheetWrapHtml(tpl, renderArtHtml(tpl, state.fields), 'ds-live-sheet');
+    const periodOptsOrto = [
+      { value: 'manha', label: 'Só manhã (08:00–14:20)' },
+      { value: 'tarde', label: 'Só tarde (14:30–18:50 + anotações)' },
+      { value: 'ambos', label: 'Manhã e tarde (2 folhas por dia)' }
+    ];
+    const schedule = tpl.schedule || 'clinico';
+    const serviceDaySet = new Set(parseServiceDays(fieldValue('serviceDays') || defaultServiceDays(schedule), schedule));
     return `
       ${stepsHtml('fill')}
       <div class="ds-screen-head">
         <div class="ds-kicker">Passo 2 de 3 · ${esc(tpl.name)}</div>
         <h1>${isAgenda ? 'Monte o período da agenda' : 'Preencha os dados'}</h1>
         <p>${isAgenda
-          ? 'De data tal até data tal: calculamos os dias e a prévia. Depois escolha manhã, tarde ou os dois, o papel e o dentista.'
+          ? 'De data tal até data tal + dias de atendimento: calculamos só os dias certos e a prévia.'
           : `Digite os dados. Telefone e CPF já saem formatados. ${live ? 'A prévia ao lado atualiza enquanto você digita.' : 'No próximo passo você confere a prévia.'}`}</p>
       </div>
       <div class="ds-help">${help}</div>
@@ -1044,12 +1145,25 @@
               const type = f.type || 'text';
               const rawVal = fieldValue(f.key);
               const val = esc(rawVal);
-              const full = (f.full || f.key === 'agendaPaper') ? 'full' : '';
+              const full = (f.full || f.key === 'agendaPaper' || f.key === 'serviceDays') ? 'full' : '';
               const fmt = f.format || '';
               const inputmode = fmt === 'phone' || fmt === 'cpf' ? 'numeric' : (fmt === 'number' ? 'numeric' : 'text');
               const autocomplete = f.key === 'patientName' ? 'name' : f.key === 'phone' ? 'tel' : 'off';
+              if (type === 'weekdays') {
+                const opts = weekdayOptions(schedule);
+                return `<div class="ds-field ${full}"><span class="ds-field-label">${esc(f.label)}</span>
+                  <div class="ds-weekday-picks" role="group" aria-label="${esc(f.label)}">
+                    ${opts.map((d) => `<label class="ds-weekday-chip ${serviceDaySet.has(d) ? 'is-on' : ''}">
+                      <input type="checkbox" name="serviceDay" value="${esc(d)}" ${serviceDaySet.has(d) ? 'checked' : ''}>
+                      <span>${esc(d)}</span>
+                    </label>`).join('')}
+                  </div>
+                  <small class="ds-field-hint">Ex.: se atende só terça e quinta, desmarque os outros — a lista de datas se adapta.</small>
+                </div>`;
+              }
               if (type === 'select') {
-                const opts = (f.options || []).map((o) => `<option value="${esc(o.value)}" ${String(rawVal) === String(o.value) ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+                const selectOpts = (f.key === 'period' && isOrto) ? periodOptsOrto : (f.options || []);
+                const opts = selectOpts.map((o) => `<option value="${esc(o.value)}" ${String(rawVal) === String(o.value) ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
                 return `<div class="ds-field ${full}"><label for="ds-f-${esc(f.key)}">${esc(f.label)}</label>
                   <select id="ds-f-${esc(f.key)}" name="${esc(f.key)}" data-format="${esc(fmt)}" ${f.required ? 'required' : ''}>
                     <option value="">Selecione…</option>${opts}
@@ -1063,7 +1177,7 @@
                 <input id="ds-f-${esc(f.key)}" name="${esc(f.key)}" type="${esc(type)}" value="${val}" maxlength="160" inputmode="${inputmode}" autocomplete="${autocomplete}" data-format="${esc(fmt)}" placeholder="${esc(f.placeholder || '')}" ${f.required ? 'required' : ''}></div>`;
             }).join('')}
           </div>
-          ${isAgenda ? `<div id="ds-agenda-days">${agendaDaysSummaryHtml(state.fields)}</div>` : ''}
+          ${isAgenda ? `<div id="ds-agenda-days">${agendaDaysSummaryHtml(state.fields, tpl)}</div>` : ''}
           <div class="ds-actions">
             <button type="button" class="ds-btn" data-ds="goto" data-screen="pick">← Trocar modelo</button>
             <button type="submit" class="ds-btn primary">Continuar para revisão →</button>
@@ -1082,7 +1196,7 @@
     if (!tpl) return homeScreen();
     const isAgenda = tpl.layout === 'ar-agenda';
     const [w, h] = paperSize(tpl, state.print, state.fields);
-    const agendaSpec = isAgenda ? buildAgendaPageSpecs(state.fields) : null;
+    const agendaSpec = isAgenda ? buildAgendaPageSpecs(state.fields, tpl) : null;
     const lead = isAgenda
       ? `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${agendaSpec?.pages.length || 0} folha(s) · ${Number(state.print.copies) || 1} jogo(s)`
       : `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${Number(state.print.copies) || 1} cópia(s)`;
@@ -1100,7 +1214,7 @@
         <section class="ds-panel">
           <h2>Prévia</h2>
           <p class="lead">${lead}</p>
-          ${isAgenda ? agendaDaysSummaryHtml(state.fields) : ''}
+          ${isAgenda ? agendaDaysSummaryHtml(state.fields, tpl) : ''}
           <div class="ds-preview-pad">${previewBody}</div>
           <p class="ds-preview-caption">Isto é só uma prévia na tela. A impressão usa o tamanho real em milímetros.</p>
         </section>
@@ -1306,7 +1420,7 @@
       }
     }
     if (tpl.layout === 'ar-agenda') {
-      const spec = buildAgendaPageSpecs(values);
+      const spec = buildAgendaPageSpecs(values, tpl);
       if (spec.error) return spec.error;
       if (!spec.pages.length) return 'Informe o intervalo de datas da agenda.';
     }
@@ -1356,7 +1470,7 @@
 
     let pageHtml = '';
     if (tpl.layout === 'ar-agenda') {
-      const spec = buildAgendaPageSpecs(state.fields);
+      const spec = buildAgendaPageSpecs(state.fields, tpl);
       if (spec.error || !spec.pages.length) {
         toast(spec.error || 'Informe o intervalo de datas.');
         return;
@@ -1401,21 +1515,30 @@
     if (!form) return;
     const tpl = templateById(state.templateId);
     const values = {};
-    new FormData(form).forEach((v, k) => { values[k] = String(v); });
+    new FormData(form).forEach((v, k) => {
+      if (k === 'serviceDay') return;
+      values[k] = String(v);
+    });
+    if (tpl?.layout === 'ar-agenda') {
+      const picked = Array.from(form.querySelectorAll('input[name="serviceDay"]:checked')).map((el) => el.value);
+      const schedule = tpl.schedule || 'clinico';
+      values.serviceDays = parseServiceDays(picked.join(','), schedule).join(',');
+      form.querySelectorAll('.ds-weekday-chip').forEach((chip) => {
+        const input = chip.querySelector('input[name="serviceDay"]');
+        chip.classList.toggle('is-on', !!(input && input.checked));
+      });
+    }
     (tpl?.fields || []).forEach((f) => {
       if (values[f.key] === undefined) return;
       if (f.format === 'phone' || f.key === 'phone') values[f.key] = formatPhoneBr(values[f.key]);
       else if (f.format === 'cpf' || f.key === 'cpf') values[f.key] = formatCpf(values[f.key]);
     });
-    if (values.dateFrom && values.dateTo && values.dateTo < values.dateFrom) {
-      // keep as-is; validation explains on submit
-    }
     state.fields = values;
     if (tpl?.layout === 'ar-agenda' && values.agendaPaper) {
       state.print.paper = values.agendaPaper;
     }
     const daysEl = document.getElementById('ds-agenda-days');
-    if (daysEl && tpl?.layout === 'ar-agenda') daysEl.innerHTML = agendaDaysSummaryHtml(values);
+    if (daysEl && tpl?.layout === 'ar-agenda') daysEl.innerHTML = agendaDaysSummaryHtml(values, tpl);
     const pad = document.getElementById('ds-live-pad');
     if (pad && tpl) {
       pad.innerHTML = tpl.layout === 'ar-agenda'
@@ -1485,6 +1608,7 @@
         if (!state.fields.dateTo) state.fields.dateTo = today;
         if (!state.fields.period) state.fields.period = 'ambos';
         if (!state.fields.agendaPaper) state.fields.agendaPaper = 'A4';
+        if (!state.fields.serviceDays) state.fields.serviceDays = defaultServiceDays(tpl.schedule || 'clinico');
         state.print.paper = state.fields.agendaPaper;
       }
       state.screen = 'fill';
