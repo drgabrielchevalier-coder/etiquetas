@@ -512,3 +512,27 @@ body.doc-studio-body{
 @media print{
   .ar-ficha{box-shadow:none;border-radius:0}
 }
+
+/* Agenda — intervalo de datas / multi-folha */
+.ds-agenda-summary{
+  margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--ds-mint);
+  border:1px solid #c5dfd4;font-size:15px;color:var(--ds-ink);
+}
+.ds-agenda-summary.is-warn{background:var(--ds-warn-bg);border-color:#ecd9a8;color:var(--ds-warn)}
+.ds-agenda-summary ul{
+  margin:10px 0 0;padding:0 0 0 18px;max-height:160px;overflow:auto;
+  columns:2;column-gap:18px;font-size:14px;color:var(--ds-muted);
+}
+.ds-agenda-summary li{break-inside:avoid;margin:2px 0}
+.ds-agenda-stack{display:flex;flex-direction:column;gap:18px;align-items:flex-start}
+.ds-agenda-stack-item{margin:0}
+.ds-agenda-stack-item figcaption{
+  font-size:13px;font-weight:650;color:var(--ds-muted);margin:0 0 8px;
+}
+.ar-agenda-empty{
+  display:grid;place-items:center;text-align:center;padding:20mm;color:#667;font-size:12pt;
+  background:#f7f8fb;border:0.3mm dashed #c5ccd6;
+}
+@media(max-width:860px){
+  .ds-agenda-summary ul{columns:1}
+}

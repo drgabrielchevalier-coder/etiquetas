@@ -5,15 +5,29 @@
  * configuração de papel/impressão. Pensado para operação simples no PC.
  */
 (function (global) {
-  const MM = { A4: [210, 297], 'A4 paisagem': [297, 210], A5: [148.5, 210], 'A5 paisagem': [210, 148.5], Carta: [215.9, 279.4], 'Carta paisagem': [279.4, 215.9] };
+  const MM = {
+    A4: [210, 297],
+    'A4 paisagem': [297, 210],
+    A5: [148.5, 210],
+    'A5 paisagem': [210, 148.5],
+    Carta: [215.9, 279.4],
+    'Carta paisagem': [279.4, 215.9],
+    'Ofício 2': [216, 330]
+  };
   const PAPER_OPTIONS = [
     { id: 'A4', label: 'A4', hint: '210 × 297 mm' },
+    { id: 'Ofício 2', label: 'Ofício 2', hint: '216 × 330 mm' },
     { id: 'A4 paisagem', label: 'A4 deitado', hint: '297 × 210 mm' },
     { id: 'A5', label: 'A5', hint: '148 × 210 mm' },
     { id: 'A5 paisagem', label: 'A5 deitado', hint: '210 × 148 mm' },
     { id: 'Carta', label: 'Carta', hint: '216 × 279 mm' },
     { id: 'custom', label: 'Personalizado', hint: 'Informe L × A' }
   ];
+  const AGENDA_PAPER_OPTIONS = [
+    { id: 'A4', label: 'A4', hint: '210 × 297 mm — folha comum' },
+    { id: 'Ofício 2', label: 'Ofício 2', hint: '216 × 330 mm — folha alongada' }
+  ];
+  const AGENDA_MAX_DAYS = 31;
 
   const BRAND = {
     doctor: 'Dr. Allan Roter',
@@ -38,30 +52,25 @@
   ];
 
   const AGENDA_FIELDS = [
-    { key: 'agendaDate', label: 'Data', type: 'date', required: true },
-    {
-      key: 'weekday',
-      label: 'Dia da semana',
-      type: 'select',
-      options: [
-        { value: 'SEG', label: 'SEG' },
-        { value: 'TER', label: 'TER' },
-        { value: 'QUA', label: 'QUA' },
-        { value: 'QUI', label: 'QUI' },
-        { value: 'SEX', label: 'SEX' },
-        { value: 'SÁB', label: 'SÁB' },
-        { value: 'DOM', label: 'DOM' }
-      ]
-    },
+    { key: 'dateFrom', label: 'De (data inicial) *', type: 'date', required: true },
+    { key: 'dateTo', label: 'Até (data final) *', type: 'date', required: true },
     {
       key: 'period',
       label: 'Período *',
       type: 'select',
       required: true,
       options: [
-        { value: 'manha', label: 'Manhã (08:00–13:00)' },
-        { value: 'tarde', label: 'Tarde (13:30–18:00)' }
+        { value: 'manha', label: 'Só manhã (08:00–13:00)' },
+        { value: 'tarde', label: 'Só tarde (13:30–18:00)' },
+        { value: 'ambos', label: 'Manhã e tarde (2 folhas por dia)' }
       ]
+    },
+    {
+      key: 'agendaPaper',
+      label: 'Tamanho do papel *',
+      type: 'select',
+      required: true,
+      options: AGENDA_PAPER_OPTIONS.map((p) => ({ value: p.id, label: `${p.label} — ${p.hint}` }))
     },
     { key: 'dentist', label: 'Dentista responsável', placeholder: 'Ex.: Nome do dentista', full: true }
   ];
@@ -460,14 +469,107 @@
     return rows;
   }
 
-  function paperSize(tpl, print) {
+  function paperSize(tpl, print, values) {
     if (tpl?.kind === 'label' || tpl?.kind === 'ficha' || print.paper === 'custom') {
       const w = Number(tpl?.widthMm || print.customW || 70);
       const h = Number(tpl?.heightMm || print.customH || 30);
       return [Math.max(15, w), Math.max(10, h)];
     }
+    if (tpl?.kind === 'agenda') {
+      const key = (values && values.agendaPaper) || print.paper || 'A4';
+      return MM[key] || MM.A4;
+    }
     const key = print.paper || tpl?.paper || 'A4';
     return MM[key] || MM.A4;
+  }
+
+  function parseIsoLocal(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+    const [y, m, d] = iso.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+    return dt;
+  }
+
+  function isoFromLocalDate(dt) {
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function weekdayCodeFromDate(dt) {
+    const map = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+    return map[dt.getDay()] || '';
+  }
+
+  function weekdayLongPt(code) {
+    const map = {
+      SEG: 'Segunda-feira',
+      TER: 'Terça-feira',
+      QUA: 'Quarta-feira',
+      QUI: 'Quinta-feira',
+      SEX: 'Sexta-feira',
+      SÁB: 'Sábado',
+      DOM: 'Domingo'
+    };
+    return map[code] || code;
+  }
+
+  function expandDateRange(fromIso, toIso) {
+    const from = parseIsoLocal(fromIso);
+    const to = parseIsoLocal(toIso);
+    if (!from || !to) return { days: [], error: 'Informe as datas inicial e final.' };
+    if (to < from) return { days: [], error: 'A data final precisa ser igual ou depois da inicial.' };
+    const days = [];
+    const cur = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+    while (cur <= to) {
+      const iso = isoFromLocalDate(cur);
+      const weekday = weekdayCodeFromDate(cur);
+      days.push({ iso, weekday, label: `${formatDateBr(iso)} · ${weekdayLongPt(weekday)}` });
+      if (days.length > AGENDA_MAX_DAYS) {
+        return { days: [], error: `O intervalo pode ter no máximo ${AGENDA_MAX_DAYS} dias.` };
+      }
+      cur.setDate(cur.getDate() + 1);
+    }
+    return { days, error: '' };
+  }
+
+  function agendaPeriods(period) {
+    if (period === 'tarde') return ['tarde'];
+    if (period === 'ambos') return ['manha', 'tarde'];
+    return ['manha'];
+  }
+
+  function buildAgendaPageSpecs(values) {
+    const range = expandDateRange(values.dateFrom, values.dateTo);
+    if (range.error) return { pages: [], error: range.error };
+    const periods = agendaPeriods(values.period);
+    const pages = [];
+    range.days.forEach((day) => {
+      periods.forEach((period) => {
+        pages.push({
+          iso: day.iso,
+          weekday: day.weekday,
+          period,
+          dentist: values.dentist || '',
+          agendaPaper: values.agendaPaper || 'A4',
+          label: `${day.label} · ${period === 'tarde' ? 'Tarde' : 'Manhã'}`
+        });
+      });
+    });
+    return { pages, error: '', dayCount: range.days.length };
+  }
+
+  function agendaValuesForPage(base, page) {
+    return {
+      ...base,
+      agendaDate: page.iso,
+      weekday: page.weekday,
+      period: page.period,
+      dentist: page.dentist,
+      agendaPaper: page.agendaPaper
+    };
   }
 
   function brandMarkSvg(cls) {
@@ -674,7 +776,7 @@
     const clinic = showClinic ? clinicName() : '';
     const rows = displayRows(tpl, values);
     const byKey = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-    // Keep raw select values for agenda period/weekday
+    // Keep raw select values for agenda period/weekday/paper
     (tpl.fields || []).forEach((f) => {
       if (f.type === 'select' && values[f.key] != null && values[f.key] !== '') {
         byKey[f.key] = String(values[f.key]);
@@ -682,10 +784,13 @@
       if (f.key === 'coverTitle' && !byKey[f.key] && tpl.coverTitleDefault) {
         byKey[f.key] = tpl.coverTitleDefault;
       }
-      if (f.key === 'agendaDate' && values.agendaDate) {
-        byKey.agendaDate = formatDateBr(values.agendaDate) || String(values.agendaDate);
-      }
     });
+    if (values.agendaDate) {
+      byKey.agendaDate = formatDateBr(values.agendaDate) || String(values.agendaDate);
+    }
+    if (values.weekday) byKey.weekday = String(values.weekday);
+    if (values.period) byKey.period = String(values.period);
+    if (values.dentist != null) byKey.dentist = String(values.dentist || '');
     const title = byKey.patientName || byKey.documentTitle || byKey.coverTitle || 'Documento';
     const layout = tpl.layout || 'standard';
 
@@ -746,8 +851,8 @@
     </div>`;
   }
 
-  function previewScale(tpl) {
-    const [w, h] = paperSize(tpl, state.print);
+  function previewScale(tpl, values) {
+    const [w, h] = paperSize(tpl, state.print, values || state.fields);
     const isSmall = tpl.kind === 'label' || tpl.kind === 'ficha';
     const maxW = isSmall ? 420 : 460;
     const maxH = isSmall ? 320 : (tpl.kind === 'agenda' ? 640 : 560);
@@ -757,19 +862,64 @@
     return { w, h, scale, pxW: Math.round(w * natural * scale), pxH: Math.round(h * natural * scale) };
   }
 
+  function sheetWrapHtml(tpl, innerHtml, id, values) {
+    const s = previewScale(tpl, values);
+    const idAttr = id ? ` id="${esc(id)}"` : '';
+    return `<div class="ds-preview-scale" style="width:${s.pxW}px;height:${s.pxH}px">
+      <div class="ds-preview-sheet"${idAttr} style="width:${s.w}mm;height:${s.h}mm;transform:scale(${s.scale});transform-origin:top left">${innerHtml}</div>
+    </div>`;
+  }
+
+  function agendaDaysSummaryHtml(values) {
+    const spec = buildAgendaPageSpecs(values || {});
+    if (spec.error) {
+      return `<div class="ds-agenda-summary is-warn"><strong>Atenção:</strong> ${esc(spec.error)}</div>`;
+    }
+    if (!spec.pages.length) {
+      return `<div class="ds-agenda-summary"><strong>Dias calculados:</strong> escolha as datas para ver a lista.</div>`;
+    }
+    const dayLabels = [];
+    const seen = new Set();
+    spec.pages.forEach((p) => {
+      if (seen.has(p.iso)) return;
+      seen.add(p.iso);
+      dayLabels.push(`${formatDateBr(p.iso)} (${p.weekday})`);
+    });
+    const periodLabel = values.period === 'tarde' ? 'só tarde' : values.period === 'ambos' ? 'manhã e tarde' : 'só manhã';
+    const paper = values.agendaPaper || 'A4';
+    return `<div class="ds-agenda-summary">
+      <strong>${spec.dayCount} dia(s)</strong> · <strong>${spec.pages.length} folha(s)</strong> · período: ${esc(periodLabel)} · papel: ${esc(paper)}
+      <ul>${dayLabels.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+    </div>`;
+  }
+
+  function agendaPreviewStackHtml(tpl, values, opts = {}) {
+    const spec = buildAgendaPageSpecs(values || {});
+    if (spec.error || !spec.pages.length) {
+      const [w, h] = paperSize(tpl, state.print, values);
+      const empty = `<div class="ar-agenda ar-agenda-empty"><p>Informe o intervalo de datas para gerar a prévia.</p><p>${Math.round(w)} × ${Math.round(h)} mm</p></div>`;
+      return sheetWrapHtml(tpl, empty, opts.id, values);
+    }
+    const limit = opts.limit || spec.pages.length;
+    const pages = spec.pages.slice(0, limit);
+    const more = spec.pages.length - pages.length;
+    return `<div class="ds-agenda-stack" id="${esc(opts.id || '')}">
+      ${pages.map((page, i) => {
+        const pageVals = agendaValuesForPage(values, page);
+        return `<figure class="ds-agenda-stack-item">
+          <figcaption>Folha ${i + 1} de ${spec.pages.length} · ${esc(page.label)}</figcaption>
+          ${sheetWrapHtml(tpl, renderArtHtml(tpl, pageVals), '', pageVals)}
+        </figure>`;
+      }).join('')}
+      ${more > 0 ? `<p class="ds-preview-caption">… e mais ${more} folha(s) na impressão.</p>` : ''}
+    </div>`;
+  }
+
   function kindLabel(kind) {
     if (kind === 'cover') return 'Capa';
     if (kind === 'ficha') return 'Ficha';
     if (kind === 'agenda') return 'Agenda';
     return 'Etiqueta';
-  }
-
-  function sheetWrapHtml(tpl, innerHtml, id) {
-    const s = previewScale(tpl);
-    const idAttr = id ? ` id="${esc(id)}"` : '';
-    return `<div class="ds-preview-scale" style="width:${s.pxW}px;height:${s.pxH}px">
-      <div class="ds-preview-sheet"${idAttr} style="width:${s.w}mm;height:${s.h}mm;transform:scale(${s.scale});transform-origin:top left">${innerHtml}</div>
-    </div>`;
   }
 
   function homeScreen() {
@@ -833,7 +983,7 @@
       cover: 'Capas Allan Roter: edite o nome da capa, o dentista e o ano.',
       label: 'Comece pela Etiqueta de envelope — é o modelo mais usado na recepção.',
       ficha: 'Clínico ou Ortodontia — o selo muda, os campos são os mesmos.',
-      agenda: 'CLÍNICO, ORTO ou CIRURGIA. Depois escolha manhã ou tarde.'
+      agenda: 'CLÍNICO, ORTO ou CIRURGIA. Depois informe de qual dia até qual dia, o período e o papel.'
     };
     const title = titles[state.kind] || 'Escolha o modelo';
     const hint = hints[state.kind] || 'Toque no cartão do modelo. Você ainda poderá conferir tudo antes de imprimir.';
@@ -864,25 +1014,37 @@
     const tpl = templateById(state.templateId);
     if (!tpl) return homeScreen();
     const fields = tpl.fields || [];
+    const isAgenda = tpl.layout === 'ar-agenda';
     const live = String(tpl.layout || '').startsWith('form-') || String(tpl.layout || '').startsWith('ar-') || tpl.id === 'cover-patient-folder';
+    const help = isAgenda
+      ? `<strong>Modelo:</strong> ${esc(tpl.name)}. Escolha de qual dia até qual dia — o sistema marca sozinho cada data e o dia da semana.`
+      : `<strong>Modelo:</strong> ${esc(tpl.name)}. Nome do paciente sai em letras maiúsculas na impressão — não precisa digitar CAPS LOCK.`;
+    const lead = isAgenda
+      ? 'Informe o intervalo, o período (manhã / tarde / ambos), o papel e o dentista. A grade das consultas fica em branco para preencher na impressão.'
+      : 'Campos com * são obrigatórios.';
+    const liveHtml = isAgenda
+      ? agendaPreviewStackHtml(tpl, state.fields, { id: 'ds-live-sheet', limit: 2 })
+      : sheetWrapHtml(tpl, renderArtHtml(tpl, state.fields), 'ds-live-sheet');
     return `
       ${stepsHtml('fill')}
       <div class="ds-screen-head">
         <div class="ds-kicker">Passo 2 de 3 · ${esc(tpl.name)}</div>
-        <h1>Preencha os dados</h1>
-        <p>Digite os dados. Telefone e CPF já saem formatados. ${live ? 'A prévia ao lado atualiza enquanto você digita.' : 'No próximo passo você confere a prévia.'}</p>
+        <h1>${isAgenda ? 'Monte o período da agenda' : 'Preencha os dados'}</h1>
+        <p>${isAgenda
+          ? 'De data tal até data tal: calculamos os dias e a prévia. Depois escolha manhã, tarde ou os dois, o papel e o dentista.'
+          : `Digite os dados. Telefone e CPF já saem formatados. ${live ? 'A prévia ao lado atualiza enquanto você digita.' : 'No próximo passo você confere a prévia.'}`}</p>
       </div>
-      <div class="ds-help"><strong>Modelo:</strong> ${esc(tpl.name)}. Nome do paciente sai em letras maiúsculas na impressão — não precisa digitar CAPS LOCK.</div>
+      <div class="ds-help">${help}</div>
       <div class="ds-workspace">
         <form class="ds-panel" id="ds-fill-form">
-          <h2>Informações</h2>
-          <p class="lead">Campos com * são obrigatórios. Na agenda, a grade fica em branco para preencher na impressão.</p>
+          <h2>${isAgenda ? 'Período e impressão' : 'Informações'}</h2>
+          <p class="lead">${lead}</p>
           <div class="ds-form-grid">
             ${fields.map((f) => {
               const type = f.type || 'text';
               const rawVal = fieldValue(f.key);
               const val = esc(rawVal);
-              const full = f.full ? 'full' : '';
+              const full = (f.full || f.key === 'agendaPaper') ? 'full' : '';
               const fmt = f.format || '';
               const inputmode = fmt === 'phone' || fmt === 'cpf' ? 'numeric' : (fmt === 'number' ? 'numeric' : 'text');
               const autocomplete = f.key === 'patientName' ? 'name' : f.key === 'phone' ? 'tel' : 'off';
@@ -901,6 +1063,7 @@
                 <input id="ds-f-${esc(f.key)}" name="${esc(f.key)}" type="${esc(type)}" value="${val}" maxlength="160" inputmode="${inputmode}" autocomplete="${autocomplete}" data-format="${esc(fmt)}" placeholder="${esc(f.placeholder || '')}" ${f.required ? 'required' : ''}></div>`;
             }).join('')}
           </div>
+          ${isAgenda ? `<div id="ds-agenda-days">${agendaDaysSummaryHtml(state.fields)}</div>` : ''}
           <div class="ds-actions">
             <button type="button" class="ds-btn" data-ds="goto" data-screen="pick">← Trocar modelo</button>
             <button type="submit" class="ds-btn primary">Continuar para revisão →</button>
@@ -908,8 +1071,8 @@
         </form>
         ${live ? `<section class="ds-panel ds-live-preview">
           <h2>Prévia ao vivo</h2>
-          <p class="lead">Como fica a arte com os dados digitados.</p>
-          <div class="ds-preview-pad" id="ds-live-pad">${sheetWrapHtml(tpl, renderArtHtml(tpl, state.fields), 'ds-live-sheet')}</div>
+          <p class="lead">${isAgenda ? 'Folhas geradas a partir do intervalo (mostra até 2 aqui).' : 'Como fica a arte com os dados digitados.'}</p>
+          <div class="ds-preview-pad" id="ds-live-pad">${liveHtml}</div>
         </section>` : ''}
       </div>`;
   }
@@ -917,26 +1080,35 @@
   function previewScreen() {
     const tpl = templateById(state.templateId);
     if (!tpl) return homeScreen();
-    const [w, h] = paperSize(tpl, state.print);
+    const isAgenda = tpl.layout === 'ar-agenda';
+    const [w, h] = paperSize(tpl, state.print, state.fields);
+    const agendaSpec = isAgenda ? buildAgendaPageSpecs(state.fields) : null;
+    const lead = isAgenda
+      ? `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${agendaSpec?.pages.length || 0} folha(s) · ${Number(state.print.copies) || 1} jogo(s)`
+      : `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${Number(state.print.copies) || 1} cópia(s)`;
+    const previewBody = isAgenda
+      ? agendaPreviewStackHtml(tpl, state.fields, { limit: 6 })
+      : sheetWrapHtml(tpl, renderArtHtml(tpl, state.fields));
     return `
       ${stepsHtml('preview')}
       <div class="ds-screen-head">
         <div class="ds-kicker">Passo 3 de 3 · conferência</div>
         <h1>Está certo? Então imprima</h1>
-        <p>Olhe a prévia com atenção. Se precisar corrigir, volte. Na impressão do navegador, escolha a impressora e o papel certo.</p>
+        <p>Olhe a prévia com atenção. Se precisar corrigir, volte. Na impressão do navegador, escolha a impressora e o papel certo (${esc(isAgenda ? (state.fields.agendaPaper || 'A4') : state.print.paper)}).</p>
       </div>
       <div class="ds-workspace">
         <section class="ds-panel">
           <h2>Prévia</h2>
-          <p class="lead">${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${Number(state.print.copies) || 1} cópia(s)</p>
-          <div class="ds-preview-pad">${sheetWrapHtml(tpl, renderArtHtml(tpl, state.fields))}</div>
+          <p class="lead">${lead}</p>
+          ${isAgenda ? agendaDaysSummaryHtml(state.fields) : ''}
+          <div class="ds-preview-pad">${previewBody}</div>
           <p class="ds-preview-caption">Isto é só uma prévia na tela. A impressão usa o tamanho real em milímetros.</p>
         </section>
         <section class="ds-panel">
           <h2>Antes de imprimir</h2>
-          <div class="ds-help"><strong>Checklist:</strong> papel na impressora · nome correto · quantidade de cópias.</div>
+          <div class="ds-help"><strong>Checklist:</strong> papel ${esc(isAgenda ? (state.fields.agendaPaper || 'A4') : 'correto')} na impressora · datas conferidas · quantidade de cópias.</div>
           <div class="ds-form-grid">
-            <div class="ds-field"><label for="ds-copies">Cópias</label>
+            <div class="ds-field"><label for="ds-copies">${isAgenda ? 'Jogos (todas as folhas)' : 'Cópias'}</label>
               <input id="ds-copies" type="number" min="1" max="20" value="${esc(state.print.copies || 1)}"></div>
             <div class="ds-field"><label for="ds-margin">Margem (mm)</label>
               <input id="ds-margin" type="number" min="0" max="30" step="0.5" value="${esc(state.print.marginMm ?? 8)}"></div>
@@ -1133,6 +1305,11 @@
         return `Preencha o campo: ${f.label.replace(' *', '')}`;
       }
     }
+    if (tpl.layout === 'ar-agenda') {
+      const spec = buildAgendaPageSpecs(values);
+      if (spec.error) return spec.error;
+      if (!spec.pages.length) return 'Informe o intervalo de datas da agenda.';
+    }
     return '';
   }
 
@@ -1164,9 +1341,12 @@
     const margin = Math.max(0, Math.min(30, Number(document.getElementById('ds-margin')?.value || state.print.marginMm || 0)));
     state.print.copies = copies;
     state.print.marginMm = margin;
+    if (tpl.layout === 'ar-agenda' && state.fields.agendaPaper) {
+      state.print.paper = state.fields.agendaPaper;
+    }
     saveStore({ print: state.print });
 
-    const [w, h] = paperSize(tpl, state.print);
+    const [w, h] = paperSize(tpl, state.print, state.fields);
     const root = document.getElementById('doc-studio-print-root') || (() => {
       const el = document.createElement('div');
       el.id = 'doc-studio-print-root';
@@ -1174,12 +1354,27 @@
       return el;
     })();
 
-    const pages = Array.from({ length: copies }, () =>
-      `<div class="ds-print-page" style="width:${w}mm;height:${h}mm;padding:${margin}mm;box-sizing:border-box;overflow:hidden">${renderArtHtml(tpl, state.fields)}</div>`
-    ).join('');
+    let pageHtml = '';
+    if (tpl.layout === 'ar-agenda') {
+      const spec = buildAgendaPageSpecs(state.fields);
+      if (spec.error || !spec.pages.length) {
+        toast(spec.error || 'Informe o intervalo de datas.');
+        return;
+      }
+      for (let c = 0; c < copies; c += 1) {
+        pageHtml += spec.pages.map((page) => {
+          const pageVals = agendaValuesForPage(state.fields, page);
+          return `<div class="ds-print-page" style="width:${w}mm;height:${h}mm;padding:${margin}mm;box-sizing:border-box;overflow:hidden">${renderArtHtml(tpl, pageVals)}</div>`;
+        }).join('');
+      }
+    } else {
+      pageHtml = Array.from({ length: copies }, () =>
+        `<div class="ds-print-page" style="width:${w}mm;height:${h}mm;padding:${margin}mm;box-sizing:border-box;overflow:hidden">${renderArtHtml(tpl, state.fields)}</div>`
+      ).join('');
+    }
 
     root.hidden = false;
-    root.innerHTML = pages;
+    root.innerHTML = pageHtml;
     root.style.display = 'block';
 
     const style = document.getElementById('doc-studio-print-style') || Object.assign(document.createElement('style'), { id: 'doc-studio-print-style' });
@@ -1212,9 +1407,21 @@
       if (f.format === 'phone' || f.key === 'phone') values[f.key] = formatPhoneBr(values[f.key]);
       else if (f.format === 'cpf' || f.key === 'cpf') values[f.key] = formatCpf(values[f.key]);
     });
+    if (values.dateFrom && values.dateTo && values.dateTo < values.dateFrom) {
+      // keep as-is; validation explains on submit
+    }
     state.fields = values;
+    if (tpl?.layout === 'ar-agenda' && values.agendaPaper) {
+      state.print.paper = values.agendaPaper;
+    }
+    const daysEl = document.getElementById('ds-agenda-days');
+    if (daysEl && tpl?.layout === 'ar-agenda') daysEl.innerHTML = agendaDaysSummaryHtml(values);
     const pad = document.getElementById('ds-live-pad');
-    if (pad && tpl) pad.innerHTML = sheetWrapHtml(tpl, renderArtHtml(tpl, state.fields), 'ds-live-sheet');
+    if (pad && tpl) {
+      pad.innerHTML = tpl.layout === 'ar-agenda'
+        ? agendaPreviewStackHtml(tpl, values, { id: 'ds-live-sheet', limit: 2 })
+        : sheetWrapHtml(tpl, renderArtHtml(tpl, state.fields), 'ds-live-sheet');
+    }
   }
 
   function onInput(e) {
@@ -1273,13 +1480,12 @@
       if (tpl.coverTitleDefault) state.fields.coverTitle = tpl.coverTitleDefault;
       if (tpl.layout === 'ar-cover' && !state.fields.year) state.fields.year = '2027';
       if (tpl.layout === 'ar-agenda') {
-        if (!state.fields.period) state.fields.period = 'manha';
-        try {
-          const wd = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short' }).format(new Date());
-          const map = { seg: 'SEG', ter: 'TER', qua: 'QUA', qui: 'QUI', sex: 'SEX', sáb: 'SÁB', sab: 'SÁB', dom: 'DOM' };
-          const key = String(wd || '').toLowerCase().replace('.', '');
-          state.fields.weekday = map[key] || state.fields.weekday || '';
-        } catch (_) { /* ignore */ }
+        const today = todayIso();
+        if (!state.fields.dateFrom) state.fields.dateFrom = today;
+        if (!state.fields.dateTo) state.fields.dateTo = today;
+        if (!state.fields.period) state.fields.period = 'ambos';
+        if (!state.fields.agendaPaper) state.fields.agendaPaper = 'A4';
+        state.print.paper = state.fields.agendaPaper;
       }
       state.screen = 'fill';
       render();
