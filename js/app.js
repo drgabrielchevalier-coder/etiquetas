@@ -649,6 +649,23 @@
     return `<div class="ar-logo ${size || ''}"><img src="${esc(BRAND.logoSrc)}" alt="${esc(BRAND.doctor)} — ${esc(BRAND.tagline)}"></div>`;
   }
 
+  const LEGEND_COLORS = {
+    green: '#2e9b57',
+    red: '#d64545',
+    blue: '#3b7ddd',
+    orange: '#e0892c'
+  };
+
+  function legendSwatch(color, glyph) {
+    const fill = LEGEND_COLORS[color] || '#666';
+    const g = esc(glyph);
+    // SVG fill survives print better than CSS background alone
+    return `<svg class="ar-swatch ar-swatch--${esc(color)}" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+      <rect width="12" height="12" rx="2" fill="${fill}"/>
+      <text x="6" y="9" text-anchor="middle" font-size="8" font-weight="800" font-family="Arial,sans-serif" fill="#fff">${g}</text>
+    </svg>`;
+  }
+
   function loadQueue() {
     try {
       const raw = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
@@ -830,10 +847,10 @@
           <div class="ar-agenda-date">DATA: <strong class="${dateShow ? '' : 'is-blank'}">${esc(dateShow || '________')}</strong></div>
           <div class="ar-agenda-days"><span>DIA DA SEMANA</span><div class="ar-days">${days}</div></div>
           <div class="ar-legend">
-            <span><i class="ar-c green">✓</i> CONFIRMADO</span>
-            <span><i class="ar-c red">✕</i> FALTOU</span>
-            <span><i class="ar-c blue">?</i> NÃO RESP.</span>
-            <span><i class="ar-c orange">R</i> REMARCOU</span>
+            <span>${legendSwatch('green', '✓')} CONFIRMADO</span>
+            <span>${legendSwatch('red', '✕')} FALTOU</span>
+            <span>${legendSwatch('blue', '?')} NÃO RESP.</span>
+            <span>${legendSwatch('orange', 'R')} REMARCOU</span>
           </div>
         </div>
       </header>
