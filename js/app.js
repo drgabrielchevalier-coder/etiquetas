@@ -32,8 +32,10 @@
   const BRAND = {
     doctor: 'Dr. Allan Roter',
     tagline: 'ODONTOLOGIA ESTÉTICA E FUNCIONAL',
-    monogram: 'AR'
+    monogram: 'AR',
+    logoSrc: 'build/logo-ar.png'
   };
+  const QUEUE_KEY = 'etiquetaStudio.queue.v1';
 
   const ENVELOPE_FIELDS = [
     { key: 'folderCode', label: 'Número', placeholder: 'Ex.: 142', format: 'number' },
@@ -643,6 +645,73 @@
     </svg>`;
   }
 
+  function brandLogoHtml(size) {
+    return `<div class="ar-logo ${size || ''}"><img src="${esc(BRAND.logoSrc)}" alt="${esc(BRAND.doctor)} — ${esc(BRAND.tagline)}"></div>`;
+  }
+
+  function loadQueue() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveQueue(items) {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(Array.isArray(items) ? items : []));
+  }
+
+  function queueTotals(items) {
+    const list = items || loadQueue();
+    const jobs = list.length;
+    const sheets = list.reduce((sum, j) => sum + (Number(j.sheetCount) || 1) * (Number(j.copies) || 1), 0);
+    return { jobs, sheets };
+  }
+
+  function jobSummaryLabel(job) {
+    const bits = [job.templateName || 'Arte'];
+    if (job.fields?.dentist) bits.push(job.fields.dentist);
+    if (job.fields?.patientName) bits.push(job.fields.patientName);
+    if (job.fields?.dateFrom && job.fields?.dateTo) {
+      bits.push(`${formatDateBr(job.fields.dateFrom)}–${formatDateBr(job.fields.dateTo)}`);
+    } else if (job.fields?.coverTitle) {
+      bits.push(job.fields.coverTitle);
+    }
+    return bits.filter(Boolean).join(' · ');
+  }
+
+  function countSheetsForCurrent(tpl, fields, copies) {
+    const c = Math.max(1, Number(copies) || 1);
+    if (tpl.layout === 'ar-agenda') {
+      const spec = buildAgendaPageSpecs(fields, tpl);
+      if (spec.error || !spec.pages.length) return { sheetCount: 0, error: spec.error || 'Informe o intervalo de datas.' };
+      return { sheetCount: spec.pages.length * c, error: '', pageSpecs: spec.pages };
+    }
+    return { sheetCount: c, error: '' };
+  }
+
+  function tplSnapshot(tpl) {
+    return {
+      id: tpl.id,
+      kind: tpl.kind,
+      name: tpl.name,
+      layout: tpl.layout,
+      schedule: tpl.schedule || null,
+      category: tpl.category || null,
+      coverTitleDefault: tpl.coverTitleDefault || null,
+      paper: tpl.paper,
+      widthMm: tpl.widthMm,
+      heightMm: tpl.heightMm,
+      theme: tpl.theme || null,
+      fields: tpl.fields || []
+    };
+  }
+
+  function resolveJobTemplate(job) {
+    return templateById(job.templateId) || job.tpl || null;
+  }
+
   function iconSvg(name) {
     const icons = {
       user: '<path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z"/>',
@@ -715,9 +784,7 @@
       </div>
       <aside class="ar-ficha-brand">
         <div class="ar-ficha-brand-inner">
-          ${brandMarkSvg('ar-mark gold')}
-          <div class="ar-script">${esc(BRAND.doctor)}</div>
-          <div class="ar-tag">${esc(BRAND.tagline)}</div>
+          ${brandLogoHtml('ficha')}
           <div class="ar-ficha-cat">${cat}</div>
         </div>
       </aside>
@@ -753,9 +820,7 @@
     return `<div class="ar-agenda ${isOrto ? 'is-orto' : 'is-clinico'}">
       <header class="ar-agenda-head">
         <div class="ar-agenda-brand">
-          ${brandMarkSvg('ar-mark gold')}
-          <div class="ar-script navy">${esc(BRAND.doctor)}</div>
-          <div class="ar-tag gold">${esc(BRAND.tagline)}</div>
+          ${brandLogoHtml('agenda')}
         </div>
         <div class="ar-agenda-title">
           ${titleBlock}
@@ -785,7 +850,7 @@
         <tbody>${rows}</tbody>
       </table>
       ${showNotes ? `<section class="ar-notes"><h2>ANOTAÇÕES DO DIA</h2><div class="ar-notes-lines" aria-hidden="true"></div></section>` : ''}
-      <footer class="ar-agenda-foot">${brandMarkSvg('ar-mark gold small')}</footer>
+      <footer class="ar-agenda-foot">${brandLogoHtml('foot')}</footer>
     </div>`;
   }
 
@@ -800,9 +865,7 @@
       <div class="ar-cover-orn bottom-left" aria-hidden="true"></div>
       <div class="ar-cover-orn bottom-right" aria-hidden="true"></div>
       <div class="ar-cover-inner">
-        ${brandMarkSvg('ar-mark gold large')}
-        <div class="ar-script gold big">${esc(BRAND.doctor)}</div>
-        <div class="ar-tag gold spaced">${esc(BRAND.tagline)}</div>
+        ${brandLogoHtml('cover')}
         <div class="ar-cover-rule">${iconSvg('tooth')}</div>
         <div class="ar-cover-role">DENTISTA RESPONSÁVEL</div>
         <div class="ar-cover-line ${dentist ? '' : 'is-blank'}">${esc(dentist)}</div>
@@ -1019,13 +1082,18 @@
 
   function homeScreen() {
     const customs = loadStore().customs;
+    const q = queueTotals();
     return `
       <div class="ds-screen-head">
         <div class="ds-kicker">Modo fácil · passo a passo</div>
         <h1>O que você quer criar agora?</h1>
-        <p>Escolha uma opção. O sistema guia cada etapa com textos claros — ideal para o dia a dia no computador da clínica.</p>
+        <p>Escolha uma opção. Monte fichas, agendas e capas — envie para a fila e imprima o lote de uma vez.</p>
       </div>
-      <div class="ds-help"><strong>Dica:</strong> use <em>Ficha de paciente</em> e <em>Agenda</em> no visual Dr. Allan Roter. Capas têm nome e dentista editáveis.</div>
+      <div class="ds-help"><strong>Dica:</strong> use <em>Enviar para a fila</em> ao revisar cada arte. Depois abra a <em>Fila de impressão</em> para revisar o lote (vários dentistas/pacientes) e imprimir tudo junto.</div>
+      ${q.jobs ? `<div class="ds-queue-banner">
+        <div><strong>Fila de impressão:</strong> ${q.jobs} item(ns) · ${q.sheets} folha(s)</div>
+        <button type="button" class="ds-btn primary" data-ds="goto" data-screen="queue">Revisar fila →</button>
+      </div>` : ''}
       <div class="ds-choice-grid">
         <button type="button" class="ds-choice" data-ds="start" data-kind="ficha">
           <span class="ds-choice-icon" aria-hidden="true">F</span>
@@ -1047,10 +1115,10 @@
           <strong>Etiqueta de envelope / pasta</strong>
           <span>Preenche número, nome, telefone, CPF e OBS — o sistema formata sozinho.</span>
         </button>
-        <button type="button" class="ds-choice" data-ds="goto" data-screen="create">
-          <span class="ds-choice-icon" aria-hidden="true">+</span>
-          <strong>Criar arte nova</strong>
-          <span>Monte uma predefinição com o seu layout e salve para a equipe.</span>
+        <button type="button" class="ds-choice" data-ds="goto" data-screen="queue">
+          <span class="ds-choice-icon" aria-hidden="true">Q</span>
+          <strong>Fila de impressão</strong>
+          <span>${q.jobs ? `${q.jobs} na fila · ${q.sheets} folha(s) no lote.` : 'Ainda vazia — envie artes pela tela de revisão.'}</span>
         </button>
         <button type="button" class="ds-choice" data-ds="goto" data-screen="settings">
           <span class="ds-choice-icon" aria-hidden="true">P</span>
@@ -1060,6 +1128,7 @@
       </div>
       <div class="ds-actions">
         <button type="button" class="ds-btn soft" data-ds="goto" data-screen="my-arts">Minhas artes salvas (${customs.length})</button>
+        <button type="button" class="ds-btn soft" data-ds="goto" data-screen="create">Criar arte nova</button>
       </div>`;
   }
 
@@ -1199,6 +1268,7 @@
     const isAgenda = tpl.layout === 'ar-agenda';
     const [w, h] = paperSize(tpl, state.print, state.fields);
     const agendaSpec = isAgenda ? buildAgendaPageSpecs(state.fields, tpl) : null;
+    const q = queueTotals();
     const lead = isAgenda
       ? `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${agendaSpec?.pages.length || 0} folha(s) · ${Number(state.print.copies) || 1} jogo(s)`
       : `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${Number(state.print.copies) || 1} cópia(s)`;
@@ -1209,8 +1279,8 @@
       ${stepsHtml('preview')}
       <div class="ds-screen-head">
         <div class="ds-kicker">Passo 3 de 3 · conferência</div>
-        <h1>Está certo? Então imprima</h1>
-        <p>Olhe a prévia com atenção. Se precisar corrigir, volte. Na impressão do navegador, escolha a impressora e o papel certo (${esc(isAgenda ? (state.fields.agendaPaper || 'A4') : state.print.paper)}).</p>
+        <h1>Revisar, enfileirar ou imprimir</h1>
+        <p>Confira a prévia. Envie para a fila (lote com outras artes) ou imprima agora. Papel: ${esc(isAgenda ? (state.fields.agendaPaper || 'A4') : state.print.paper)}.</p>
       </div>
       <div class="ds-workspace">
         <section class="ds-panel">
@@ -1221,8 +1291,8 @@
           <p class="ds-preview-caption">Isto é só uma prévia na tela. A impressão usa o tamanho real em milímetros.</p>
         </section>
         <section class="ds-panel">
-          <h2>Antes de imprimir</h2>
-          <div class="ds-help"><strong>Checklist:</strong> papel ${esc(isAgenda ? (state.fields.agendaPaper || 'A4') : 'correto')} na impressora · datas conferidas · quantidade de cópias.</div>
+          <h2>Fila ou impressão</h2>
+          <div class="ds-help"><strong>Fila:</strong> monte um lote (vários dentistas/pacientes) e imprima tudo depois. Agora na fila: ${q.jobs} item(ns) · ${q.sheets} folha(s).</div>
           <div class="ds-form-grid">
             <div class="ds-field"><label for="ds-copies">${isAgenda ? 'Jogos (todas as folhas)' : 'Cópias'}</label>
               <input id="ds-copies" type="number" min="1" max="20" value="${esc(state.print.copies || 1)}"></div>
@@ -1230,12 +1300,46 @@
               <input id="ds-margin" type="number" min="0" max="30" step="0.5" value="${esc(state.print.marginMm ?? 8)}"></div>
           </div>
           <div class="ds-actions">
-            <button type="button" class="ds-btn primary" data-ds="print">Imprimir agora</button>
+            <button type="button" class="ds-btn primary" data-ds="queue-add">Enviar para a fila</button>
+            <button type="button" class="ds-btn" data-ds="print">Imprimir agora</button>
+            <button type="button" class="ds-btn soft" data-ds="goto" data-screen="queue">Ver fila (${q.jobs})</button>
             <button type="button" class="ds-btn" data-ds="goto" data-screen="fill">← Corrigir dados</button>
-            <button type="button" class="ds-btn soft" data-ds="goto" data-screen="settings">Papel e impressão</button>
             <button type="button" class="ds-btn" data-ds="goto" data-screen="home">Início</button>
           </div>
         </section>
+      </div>`;
+  }
+
+  function queueScreen() {
+    const items = loadQueue();
+    const totals = queueTotals(items);
+    return `
+      <div class="ds-screen-head">
+        <div class="ds-kicker">Lote de impressão</div>
+        <h1>Fila de impressão</h1>
+        <p>Revise o que vai sair na impressora. Remova o que não precisar e imprima o lote de uma vez.</p>
+      </div>
+      <div class="ds-help"><strong>Resumo:</strong> ${totals.jobs} item(ns) · ${totals.sheets} folha(s) no total.</div>
+      ${items.length ? `<div class="ds-queue-list">
+        ${items.map((job, idx) => `<article class="ds-queue-item" data-qid="${esc(job.id)}">
+          <div class="ds-queue-item-main">
+            <strong>${idx + 1}. ${esc(jobSummaryLabel(job))}</strong>
+            <small>${esc(kindLabel(job.kind))} · ${(Number(job.sheetCount) || 1)} folha(s) × ${(Number(job.copies) || 1)} · ${esc((() => {
+              const p = job.fields?.agendaPaper || job.tpl?.paper || state.print.paper || 'A4';
+              if (p === 'custom' && job.tpl?.widthMm && job.tpl?.heightMm) return `${job.tpl.widthMm}×${job.tpl.heightMm} mm`;
+              return `papel ${p}`;
+            })())}</small>
+          </div>
+          <div class="ds-actions">
+            <button type="button" class="ds-btn soft" data-ds="queue-print-one" data-id="${esc(job.id)}">Imprimir só este</button>
+            <button type="button" class="ds-btn danger" data-ds="queue-remove" data-id="${esc(job.id)}">Remover</button>
+          </div>
+        </article>`).join('')}
+      </div>` : `<div class="ds-empty"><strong>Fila vazia</strong>Na revisão de qualquer arte, toque em “Enviar para a fila”.</div>`}
+      <div class="ds-actions">
+        ${items.length ? `<button type="button" class="ds-btn primary" data-ds="queue-print-all">Imprimir lote agora (${totals.sheets} folhas)</button>
+        <button type="button" class="ds-btn danger" data-ds="queue-clear">Limpar fila</button>` : ''}
+        <button type="button" class="ds-btn" data-ds="goto" data-screen="home">← Início</button>
       </div>`;
   }
 
@@ -1402,6 +1506,7 @@
       pick: pickScreen,
       fill: fillScreen,
       preview: previewScreen,
+      queue: queueScreen,
       settings: settingsScreen,
       create: createScreen,
       'my-arts': myArtsScreen
@@ -1450,53 +1555,57 @@
     return out;
   }
 
-  function doPrint() {
-    const tpl = templateById(state.templateId);
-    if (!tpl) return;
+  function readPrintControls() {
     const copies = Math.max(1, Math.min(20, Number(document.getElementById('ds-copies')?.value || state.print.copies || 1)));
     const margin = Math.max(0, Math.min(30, Number(document.getElementById('ds-margin')?.value || state.print.marginMm || 0)));
     state.print.copies = copies;
     state.print.marginMm = margin;
-    if (tpl.layout === 'ar-agenda' && state.fields.agendaPaper) {
-      state.print.paper = state.fields.agendaPaper;
-    }
     saveStore({ print: state.print });
+    return { copies, margin };
+  }
 
-    const [w, h] = paperSize(tpl, state.print, state.fields);
+  function buildJobPrintHtml(job, margin) {
+    const tpl = resolveJobTemplate(job);
+    if (!tpl) return { html: '', error: 'Modelo da fila não encontrado.' };
+    const fields = job.fields || {};
+    const copies = Math.max(1, Number(job.copies) || 1);
+    if (tpl.layout === 'ar-agenda' && fields.agendaPaper) {
+      // keep job paper for size
+    }
+    const [w, h] = paperSize(tpl, { ...state.print, paper: fields.agendaPaper || tpl.paper || state.print.paper }, fields);
+    let html = '';
+    if (tpl.layout === 'ar-agenda') {
+      const spec = buildAgendaPageSpecs(fields, tpl);
+      if (spec.error || !spec.pages.length) return { html: '', error: spec.error || 'Agenda sem páginas.' };
+      for (let c = 0; c < copies; c += 1) {
+        html += spec.pages.map((page) => {
+          const pageVals = agendaValuesForPage(fields, page);
+          return `<div class="ds-print-page" style="width:${w}mm;height:${h}mm;padding:${margin}mm;box-sizing:border-box;overflow:hidden">${renderArtHtml(tpl, pageVals)}</div>`;
+        }).join('');
+      }
+    } else {
+      html = Array.from({ length: copies }, () =>
+        `<div class="ds-print-page" style="width:${w}mm;height:${h}mm;padding:${margin}mm;box-sizing:border-box;overflow:hidden">${renderArtHtml(tpl, fields)}</div>`
+      ).join('');
+    }
+    return { html, error: '', w, h };
+  }
+
+  function openPrintHtml(pageHtml, pageSizeMm, toastMsg) {
     const root = document.getElementById('doc-studio-print-root') || (() => {
       const el = document.createElement('div');
       el.id = 'doc-studio-print-root';
       document.body.appendChild(el);
       return el;
     })();
-
-    let pageHtml = '';
-    if (tpl.layout === 'ar-agenda') {
-      const spec = buildAgendaPageSpecs(state.fields, tpl);
-      if (spec.error || !spec.pages.length) {
-        toast(spec.error || 'Informe o intervalo de datas.');
-        return;
-      }
-      for (let c = 0; c < copies; c += 1) {
-        pageHtml += spec.pages.map((page) => {
-          const pageVals = agendaValuesForPage(state.fields, page);
-          return `<div class="ds-print-page" style="width:${w}mm;height:${h}mm;padding:${margin}mm;box-sizing:border-box;overflow:hidden">${renderArtHtml(tpl, pageVals)}</div>`;
-        }).join('');
-      }
-    } else {
-      pageHtml = Array.from({ length: copies }, () =>
-        `<div class="ds-print-page" style="width:${w}mm;height:${h}mm;padding:${margin}mm;box-sizing:border-box;overflow:hidden">${renderArtHtml(tpl, state.fields)}</div>`
-      ).join('');
-    }
-
     root.hidden = false;
     root.innerHTML = pageHtml;
     root.style.display = 'block';
-
+    const w = pageSizeMm?.[0] || 210;
+    const h = pageSizeMm?.[1] || 297;
     const style = document.getElementById('doc-studio-print-style') || Object.assign(document.createElement('style'), { id: 'doc-studio-print-style' });
     style.textContent = `@page{size:${w}mm ${h}mm;margin:0} @media print{html,body{margin:0!important;background:#fff!important}}`;
     document.head.appendChild(style);
-
     document.body.classList.add('doc-studio-printing');
     const cleanup = () => {
       document.body.classList.remove('doc-studio-printing');
@@ -1510,7 +1619,87 @@
       window.print();
       setTimeout(cleanup, 1500);
     }, 50);
-    toast('Abrindo a impressão… confira o papel no diálogo.');
+    toast(toastMsg || 'Abrindo a impressão… confira o papel no diálogo.');
+  }
+
+  function doPrint() {
+    const tpl = templateById(state.templateId);
+    if (!tpl) return;
+    const { copies, margin } = readPrintControls();
+    if (tpl.layout === 'ar-agenda' && state.fields.agendaPaper) {
+      state.print.paper = state.fields.agendaPaper;
+      saveStore({ print: state.print });
+    }
+    const job = {
+      templateId: tpl.id,
+      tpl: tplSnapshot(tpl),
+      fields: { ...state.fields },
+      copies
+    };
+    const built = buildJobPrintHtml(job, margin);
+    if (built.error || !built.html) {
+      toast(built.error || 'Nada para imprimir.');
+      return;
+    }
+    openPrintHtml(built.html, [built.w, built.h]);
+  }
+
+  function enqueueCurrent() {
+    const tpl = templateById(state.templateId);
+    if (!tpl) return;
+    const { copies, margin } = readPrintControls();
+    void margin;
+    if (tpl.layout === 'ar-agenda' && state.fields.agendaPaper) {
+      state.print.paper = state.fields.agendaPaper;
+      saveStore({ print: state.print });
+    }
+    const counted = countSheetsForCurrent(tpl, state.fields, copies);
+    if (counted.error || !counted.sheetCount) {
+      toast(counted.error || 'Nada para enfileirar.');
+      return;
+    }
+    const job = {
+      id: 'q-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      addedAt: new Date().toISOString(),
+      templateId: tpl.id,
+      templateName: tpl.name,
+      kind: tpl.kind,
+      tpl: tplSnapshot(tpl),
+      fields: { ...state.fields },
+      copies,
+      sheetCount: Math.round(counted.sheetCount / copies) || counted.sheetCount
+    };
+    const next = [...loadQueue(), job];
+    saveQueue(next);
+    const tot = queueTotals(next);
+    toast(`Na fila: ${tot.jobs} item(ns) · ${tot.sheets} folha(s).`);
+    state.screen = 'queue';
+    render();
+  }
+
+  function doPrintQueue(jobs, clearAfter) {
+    const list = jobs || loadQueue();
+    if (!list.length) {
+      toast('A fila está vazia.');
+      return;
+    }
+    const margin = Math.max(0, Math.min(30, Number(state.print.marginMm || 0)));
+    let html = '';
+    let size = null;
+    for (const job of list) {
+      const built = buildJobPrintHtml(job, margin);
+      if (built.error || !built.html) {
+        toast(built.error || 'Item da fila inválido.');
+        return;
+      }
+      html += built.html;
+      if (!size) size = [built.w, built.h];
+    }
+    openPrintHtml(html, size, `Imprimindo lote: ${list.length} item(ns)…`);
+    if (clearAfter) {
+      saveQueue([]);
+      setTimeout(() => { if (state.screen === 'queue') render(); }, 800);
+    }
   }
 
   function syncFillFromForm(form) {
@@ -1624,6 +1813,35 @@
     }
     if (action === 'print') {
       doPrint();
+      return;
+    }
+    if (action === 'queue-add') {
+      enqueueCurrent();
+      return;
+    }
+    if (action === 'queue-remove') {
+      const id = btn.dataset.id;
+      saveQueue(loadQueue().filter((j) => j.id !== id));
+      toast('Item removido da fila.');
+      render();
+      return;
+    }
+    if (action === 'queue-clear') {
+      if (!loadQueue().length) return;
+      if (!confirm('Limpar toda a fila de impressão?')) return;
+      saveQueue([]);
+      toast('Fila limpa.');
+      render();
+      return;
+    }
+    if (action === 'queue-print-all') {
+      doPrintQueue(loadQueue(), true);
+      return;
+    }
+    if (action === 'queue-print-one') {
+      const job = loadQueue().find((j) => j.id === btn.dataset.id);
+      if (!job) return;
+      doPrintQueue([job], false);
       return;
     }
     if (action === 'use-custom') {

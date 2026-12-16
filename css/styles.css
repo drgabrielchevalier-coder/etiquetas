@@ -46,6 +46,10 @@ body.doc-studio-body{
   display:grid;place-items:center;font-size:24px;color:#a3d7c2;font-weight:500;position:relative;
 }
 .doc-studio-mark span{position:absolute;top:-7px;right:6px;font-size:18px}
+.doc-studio-logo{
+  width:auto;height:52px;border-radius:10px;background:#000;display:block;object-fit:contain;
+  padding:4px 8px;box-sizing:border-box;
+}
 .doc-studio-top-actions{display:flex;gap:10px;flex-wrap:wrap}
 .doc-studio-link{
   display:inline-flex;align-items:center;min-height:44px;padding:10px 16px;
@@ -348,6 +352,12 @@ body.doc-studio-body{
 .ar-mark.large{width:28mm;height:18mm}
 .ar-mark.small{width:12mm;height:8mm}
 .ar-mark.gold{color:var(--ar-gold)}
+.ar-logo{display:block;line-height:0}
+.ar-logo img{display:block;width:100%;height:auto;object-fit:contain}
+.ar-logo.ficha{width:28mm;max-width:100%;margin:0 auto 2mm;border-radius:1.2mm;overflow:hidden;background:#000}
+.ar-logo.agenda{width:34mm;border-radius:1.2mm;overflow:hidden;background:#000}
+.ar-logo.cover{width:72mm;max-width:80%;margin:0 auto 4mm;border-radius:2mm;overflow:hidden;background:#000;box-shadow:0 1mm 3mm #0002}
+.ar-logo.foot{width:16mm;border-radius:.8mm;overflow:hidden;background:#000}
 .ar-ico{width:4.2mm;height:4.2mm;fill:currentColor;display:block}
 .ar-script{font-family:var(--ar-script);font-size:11pt;color:var(--ar-gold);line-height:1.1}
 .ar-script.navy{color:var(--ar-navy)}
@@ -525,6 +535,21 @@ body.doc-studio-body{
 @media print{
   .ar-ficha{box-shadow:none;border-radius:0}
 }
+
+/* Fila de impressão */
+.ds-queue-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  margin:0 0 18px;padding:14px 16px;border-radius:14px;background:#122d38;color:#e8f2f0;
+}
+.ds-queue-banner .ds-btn{margin:0}
+.ds-queue-list{display:flex;flex-direction:column;gap:12px;margin:16px 0 22px}
+.ds-queue-item{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  padding:16px 18px;border-radius:14px;background:#fff;border:1px solid var(--ds-line);box-shadow:var(--ds-shadow);
+}
+.ds-queue-item-main{min-width:0;flex:1}
+.ds-queue-item-main strong{display:block;font-size:16px;line-height:1.3}
+.ds-queue-item-main small{display:block;margin-top:4px;color:var(--ds-muted);font-size:13px}
 
 /* Dias de atendimento */
 .ds-field-label{display:block;font-size:14px;font-weight:650;margin-bottom:8px;color:var(--ds-ink)}
