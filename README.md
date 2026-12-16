@@ -6,9 +6,10 @@ Não faz parte do Prótea. É um site estático (HTML/CSS/JS): abre no navegador
 
 ## O que faz
 
-- Layouts prontos (etiqueta de envelope, capa de pasta, prontuário, lombada, etc.)
-- Formatação automática (nome, telefone, CPF)
-- Artes / personalização e configuração de papel
+- **Fichas de paciente** (Clínico e Ortodontia) no visual Dr. Allan Roter
+- **Agendas diárias** (CLÍNICO, ORTO, CIRURGIA) — manhã ou tarde, grade para preencher
+- **Capas** com nome editável, dentista responsável e ano (creme/dourado)
+- Etiquetas de envelope, formatação automática (nome, telefone, CPF)
 - Impressão direta pelo navegador (`Ctrl+P` / botão Imprimir)
 
 ## Como usar
