@@ -15,15 +15,174 @@
     { id: 'custom', label: 'Personalizado', hint: 'Informe L × A' }
   ];
 
+  const BRAND = {
+    doctor: 'Dr. Allan Roter',
+    tagline: 'ODONTOLOGIA ESTÉTICA E FUNCIONAL',
+    monogram: 'AR'
+  };
+
   const ENVELOPE_FIELDS = [
     { key: 'folderCode', label: 'Número', placeholder: 'Ex.: 142', format: 'number' },
-    { key: 'patientName', label: 'Nome *', required: true, placeholder: 'Ex.: Glaucio Luiz Rezende da Silva', format: 'name', full: true },
-    { key: 'phone', label: 'Telefone', placeholder: '(21) 98425-7097', format: 'phone' },
+    { key: 'patientName', label: 'Nome *', required: true, placeholder: 'Ex.: Nome do paciente', format: 'name', full: true },
+    { key: 'phone', label: 'Telefone', placeholder: '(00) 00000-0000', format: 'phone' },
     { key: 'cpf', label: 'CPF', placeholder: '000.000.000-00', format: 'cpf' },
     { key: 'notes', label: 'OBS', full: true, placeholder: 'Observação (opcional)', format: 'text' }
   ];
 
+  const FICHA_FIELDS = [
+    { key: 'folderCode', label: 'Número', placeholder: 'Ex.: 142', format: 'number' },
+    { key: 'patientName', label: 'Nome *', required: true, placeholder: 'Ex.: Nome do paciente', format: 'name', full: true },
+    { key: 'phone', label: 'Telefone', placeholder: '(00) 00000-0000', format: 'phone' },
+    { key: 'cpf', label: 'CPF', placeholder: '000.000.000-00', format: 'cpf' },
+    { key: 'notes', label: 'OBS', full: true, placeholder: 'Observação (opcional)', format: 'text' }
+  ];
+
+  const AGENDA_FIELDS = [
+    { key: 'agendaDate', label: 'Data', type: 'date', required: true },
+    {
+      key: 'weekday',
+      label: 'Dia da semana',
+      type: 'select',
+      options: [
+        { value: 'SEG', label: 'SEG' },
+        { value: 'TER', label: 'TER' },
+        { value: 'QUA', label: 'QUA' },
+        { value: 'QUI', label: 'QUI' },
+        { value: 'SEX', label: 'SEX' },
+        { value: 'SÁB', label: 'SÁB' },
+        { value: 'DOM', label: 'DOM' }
+      ]
+    },
+    {
+      key: 'period',
+      label: 'Período *',
+      type: 'select',
+      required: true,
+      options: [
+        { value: 'manha', label: 'Manhã (08:00–13:00)' },
+        { value: 'tarde', label: 'Tarde (13:30–18:00)' }
+      ]
+    },
+    { key: 'dentist', label: 'Dentista responsável', placeholder: 'Ex.: Nome do dentista', full: true }
+  ];
+
+  function coverFields(defaultTitle, defaultYear) {
+    return [
+      { key: 'coverTitle', label: 'Nome da capa *', required: true, placeholder: defaultTitle, full: true },
+      { key: 'dentist', label: 'Dentista responsável', placeholder: 'Nome para a linha da capa', full: true },
+      { key: 'year', label: 'Ano', placeholder: defaultYear || '2027', format: 'number' }
+    ];
+  }
+
   const BUILTIN = [
+    {
+      id: 'ficha-clinico',
+      kind: 'ficha',
+      name: 'Ficha de paciente — Clínico',
+      blurb: 'Modelo Allan Roter: número, nome, telefone, CPF e OBS, com selo CLÍNICO.',
+      paper: 'custom',
+      widthMm: 120,
+      heightMm: 70,
+      layout: 'ar-ficha',
+      category: 'CLÍNICO',
+      featured: true,
+      fields: FICHA_FIELDS
+    },
+    {
+      id: 'ficha-ortodontia',
+      kind: 'ficha',
+      name: 'Ficha de paciente — Ortodontia',
+      blurb: 'Mesmo layout da ficha, com selo ORTODONTIA.',
+      paper: 'custom',
+      widthMm: 120,
+      heightMm: 70,
+      layout: 'ar-ficha',
+      category: 'ORTODONTIA',
+      featured: true,
+      fields: FICHA_FIELDS
+    },
+    {
+      id: 'agenda-clinico',
+      kind: 'agenda',
+      name: 'Agenda diária — CLÍNICO',
+      blurb: 'Grade com horário, paciente, procedimento, telefone e confirmação.',
+      paper: 'A4',
+      layout: 'ar-agenda',
+      category: 'CLÍNICO',
+      featured: true,
+      fields: AGENDA_FIELDS
+    },
+    {
+      id: 'agenda-orto',
+      kind: 'agenda',
+      name: 'Agenda diária — ORTO',
+      blurb: 'Agenda da ortodontia no visual navy e dourado.',
+      paper: 'A4',
+      layout: 'ar-agenda',
+      category: 'ORTO',
+      fields: AGENDA_FIELDS
+    },
+    {
+      id: 'agenda-cirurgia',
+      kind: 'agenda',
+      name: 'Agenda diária — CIRURGIA',
+      blurb: 'Agenda de cirurgia com os mesmos campos editáveis.',
+      paper: 'A4',
+      layout: 'ar-agenda',
+      category: 'CIRURGIA',
+      fields: AGENDA_FIELDS
+    },
+    {
+      id: 'cover-ficha-clinico',
+      kind: 'cover',
+      name: 'Capa — Ficha Clínica',
+      blurb: 'Capa creme e dourada com linha para dentista responsável.',
+      paper: 'A4',
+      layout: 'ar-cover',
+      coverTitleDefault: 'FICHA CLÍNICA',
+      featured: true,
+      fields: coverFields('FICHA CLÍNICA', '2027')
+    },
+    {
+      id: 'cover-ficha-orto',
+      kind: 'cover',
+      name: 'Capa — Ficha Ortodontia',
+      blurb: 'Capa elegante para pastas de ortodontia.',
+      paper: 'A4',
+      layout: 'ar-cover',
+      coverTitleDefault: 'FICHA ORTODONTIA',
+      fields: coverFields('FICHA ORTODONTIA', '2027')
+    },
+    {
+      id: 'cover-agenda-clinico',
+      kind: 'cover',
+      name: 'Capa — Agenda Clínica',
+      blurb: 'Capa da agenda clínica (nome e ano editáveis).',
+      paper: 'A4',
+      layout: 'ar-cover',
+      coverTitleDefault: 'AGENDA CLÍNICA',
+      fields: coverFields('AGENDA CLÍNICA', '2027')
+    },
+    {
+      id: 'cover-agenda-orto',
+      kind: 'cover',
+      name: 'Capa — Agenda Orto',
+      blurb: 'Capa da agenda de ortodontia.',
+      paper: 'A4',
+      layout: 'ar-cover',
+      coverTitleDefault: 'AGENDA ORTO',
+      fields: coverFields('AGENDA ORTO', '2027')
+    },
+    {
+      id: 'cover-agenda-cirurgia',
+      kind: 'cover',
+      name: 'Capa — Agenda Cirurgia',
+      blurb: 'Capa da agenda de cirurgia.',
+      paper: 'A4',
+      layout: 'ar-cover',
+      coverTitleDefault: 'AGENDA CIRURGIA',
+      fields: coverFields('AGENDA CIRURGIA', '2027')
+    },
     {
       id: 'label-envelope',
       kind: 'label',
@@ -193,9 +352,9 @@
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
       const name = String(raw.orgName || '').trim();
-      return name || 'Minha clínica';
+      return name || BRAND.doctor;
     } catch (_) {
-      return 'Minha clínica';
+      return BRAND.doctor;
     }
   };
 
@@ -302,13 +461,163 @@
   }
 
   function paperSize(tpl, print) {
-    if (tpl?.kind === 'label' || print.paper === 'custom') {
+    if (tpl?.kind === 'label' || tpl?.kind === 'ficha' || print.paper === 'custom') {
       const w = Number(tpl?.widthMm || print.customW || 70);
       const h = Number(tpl?.heightMm || print.customH || 30);
       return [Math.max(15, w), Math.max(10, h)];
     }
     const key = print.paper || tpl?.paper || 'A4';
     return MM[key] || MM.A4;
+  }
+
+  function brandMarkSvg(cls) {
+    return `<svg class="${cls || 'ar-mark'}" viewBox="0 0 64 48" aria-hidden="true" focusable="false">
+      <text x="32" y="34" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="28" font-weight="700" fill="currentColor">AR</text>
+    </svg>`;
+  }
+
+  function iconSvg(name) {
+    const icons = {
+      user: '<path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z"/>',
+      phone: '<path d="M6.6 10.2c1.4 2.8 3.6 5 6.4 6.4l2.1-2.1a1 1 0 0 1 1-.24c1.1.36 2.3.56 3.5.56a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1h3.2a1 1 0 0 1 1 1c0 1.2.2 2.4.56 3.5a1 1 0 0 1-.24 1z"/>',
+      id: '<path d="M3 6h18v12H3zm2 2v8h14V8zm2 2h4v2H7zm0 3h6v2H7zm8-3h2v5h-2z"/>',
+      chat: '<path d="M4 4h16v11H8l-4 4V4zm2 2v8.2L7.2 13H18V6z"/>',
+      clock: '<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 10.4 3.2 1.9-.8 1.3L11 13V6h2z"/>',
+      clipboard: '<path d="M9 2h6v2h3v16H6V4h3zm2 0v2h2V2zm-3 4v12h12V6z"/>',
+      tooth: '<path d="M12 3c-2.4 0-4 1.8-4 4.2 0 1.4.4 2.6.4 4.2 0 1.5-.7 2.7-1.4 3.8-.6 1-.6 2.1.2 2.8.7.6 1.7.4 2.3-.4.5-.7 1.2-2 2.5-2s2 .13 2.5 2c.6.8 1.6 1 2.3.4.8-.7.8-1.8.2-2.8-.7-1.1-1.4-2.3-1.4-3.8 0-1.6.4-2.8.4-4.2C16 4.8 14.4 3 12 3z"/>'
+    };
+    return `<svg class="ar-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icons[name] || icons.user}</svg>`;
+  }
+
+  function agendaSlots(period) {
+    if (period === 'tarde') {
+      return ['13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00'];
+    }
+    return ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '13:00'];
+  }
+
+  function weekdayOptions() {
+    return ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
+  }
+
+  function renderArFicha(tpl, byKey) {
+    const cat = esc(tpl.category || 'CLÍNICO');
+    const row = (icon, label, value, blankClass) => `<div class="ar-ficha-row">
+      <span class="ar-ficha-ico">${iconSvg(icon)}</span>
+      <span class="ar-ficha-goldbar" aria-hidden="true"></span>
+      <div class="ar-ficha-text">
+        <span class="ar-ficha-label">${esc(label)}</span>
+        <strong class="ar-ficha-value ${blankClass || ''}">${esc(value || '')}</strong>
+      </div>
+    </div>`;
+    return `<div class="ar-ficha">
+      <div class="ar-ficha-main">
+        <div class="ar-ficha-num">
+          <span class="ar-ficha-goldbar tall" aria-hidden="true"></span>
+          <span>Número:</span>
+          <strong class="${byKey.folderCode ? '' : 'is-blank'}">${esc(byKey.folderCode || '')}</strong>
+        </div>
+        ${row('user', 'NOME', byKey.patientName, byKey.patientName ? '' : 'is-blank')}
+        ${row('phone', 'TELEFONE', byKey.phone, byKey.phone ? '' : 'is-blank')}
+        ${row('id', 'CPF', byKey.cpf, byKey.cpf ? '' : 'is-blank')}
+        <div class="ar-ficha-obs">
+          <span class="ar-ficha-ico">${iconSvg('chat')}</span>
+          <span class="ar-ficha-goldbar" aria-hidden="true"></span>
+          <span class="ar-ficha-obs-lab">OBS:</span>
+          <div class="ar-ficha-obs-box ${byKey.notes ? '' : 'is-blank'}">${esc(byKey.notes || '')}</div>
+        </div>
+      </div>
+      <aside class="ar-ficha-brand">
+        <div class="ar-ficha-brand-inner">
+          ${brandMarkSvg('ar-mark gold')}
+          <div class="ar-script">${esc(BRAND.doctor)}</div>
+          <div class="ar-tag">${esc(BRAND.tagline)}</div>
+          <div class="ar-ficha-cat">${cat}</div>
+        </div>
+      </aside>
+    </div>`;
+  }
+
+  function renderArAgenda(tpl, byKey) {
+    const period = byKey.period === 'tarde' ? 'tarde' : 'manha';
+    const slots = agendaSlots(period);
+    const day = String(byKey.weekday || '').toUpperCase();
+    const cat = esc(tpl.category || 'CLÍNICO');
+    const dateShow = byKey.agendaDate || '';
+    const days = weekdayOptions().map((d) => `<label class="ar-day ${day === d ? 'is-on' : ''}"><span class="ar-day-box">${day === d ? '✓' : ''}</span>${d}</label>`).join('');
+    const rows = slots.map((t) => {
+      const dual = [0, 1].map(() => `<tr>
+        <td class="ar-td-time">${esc(t)}</td>
+        <td class="ar-td-fill"></td>
+        <td class="ar-td-fill"></td>
+        <td class="ar-td-fill"></td>
+        <td class="ar-td-confirm">
+          <span class="ar-c green"></span><span class="ar-c red"></span><span class="ar-c blue"></span><span class="ar-c orange"></span>
+        </td>
+      </tr>`).join('');
+      return dual;
+    }).join('');
+    return `<div class="ar-agenda">
+      <header class="ar-agenda-head">
+        <div class="ar-agenda-brand">
+          ${brandMarkSvg('ar-mark gold')}
+          <div class="ar-script navy">${esc(BRAND.doctor)}</div>
+          <div class="ar-tag gold">${esc(BRAND.tagline)}</div>
+        </div>
+        <div class="ar-agenda-title">
+          <h1>AGENDA DIÁRIA</h1>
+          <div class="ar-agenda-tooth">${iconSvg('tooth')}<span class="ar-cat-pill">${cat}</span></div>
+          ${byKey.dentist ? `<div class="ar-agenda-dentist">Dentista: ${esc(byKey.dentist)}</div>` : ''}
+        </div>
+        <div class="ar-agenda-meta">
+          <div class="ar-agenda-date">DATA: <strong class="${dateShow ? '' : 'is-blank'}">${esc(dateShow || '________')}</strong></div>
+          <div class="ar-agenda-days"><span>DIA DA SEMANA</span><div class="ar-days">${days}</div></div>
+          <div class="ar-legend">
+            <span><i class="ar-c green">✓</i> CONFIRMADO</span>
+            <span><i class="ar-c red">✕</i> FALTOU</span>
+            <span><i class="ar-c blue">?</i> NÃO RESP.</span>
+            <span><i class="ar-c orange">R</i> REMARCOU</span>
+          </div>
+        </div>
+      </header>
+      <table class="ar-agenda-table">
+        <thead>
+          <tr>
+            <th>${iconSvg('clock')} HORA</th>
+            <th>${iconSvg('user')} NOME DO PACIENTE</th>
+            <th>${iconSvg('clipboard')} PROCEDIMENTO / SERVIÇO</th>
+            <th>${iconSvg('phone')} TELEFONE</th>
+            <th>CONFIRMAÇÃO</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      ${period === 'manha' ? `<section class="ar-notes"><h2>ANOTAÇÕES DO DIA</h2><div class="ar-notes-lines" aria-hidden="true"></div></section>` : ''}
+      <footer class="ar-agenda-foot">${brandMarkSvg('ar-mark gold small')}</footer>
+    </div>`;
+  }
+
+  function renderArCover(tpl, byKey) {
+    const title = formatNameUpper(byKey.coverTitle || tpl.coverTitleDefault || 'CAPA');
+    const year = String(byKey.year || '2027').replace(/\s+/g, '');
+    const yearSpaced = year.split('').join(' ');
+    const dentist = byKey.dentist || '';
+    return `<div class="ar-cover">
+      <div class="ar-cover-orn top-left" aria-hidden="true"></div>
+      <div class="ar-cover-orn top-right" aria-hidden="true"></div>
+      <div class="ar-cover-orn bottom-left" aria-hidden="true"></div>
+      <div class="ar-cover-orn bottom-right" aria-hidden="true"></div>
+      <div class="ar-cover-inner">
+        ${brandMarkSvg('ar-mark gold large')}
+        <div class="ar-script gold big">${esc(BRAND.doctor)}</div>
+        <div class="ar-tag gold spaced">${esc(BRAND.tagline)}</div>
+        <div class="ar-cover-rule">${iconSvg('tooth')}</div>
+        <div class="ar-cover-role">DENTISTA RESPONSÁVEL</div>
+        <div class="ar-cover-line ${dentist ? '' : 'is-blank'}">${esc(dentist)}</div>
+        <div class="ar-cover-title">${esc(title)}</div>
+        <div class="ar-cover-year">${esc(yearSpaced)}</div>
+      </div>
+    </div>`;
   }
 
   function toast(msg) {
@@ -365,8 +674,24 @@
     const clinic = showClinic ? clinicName() : '';
     const rows = displayRows(tpl, values);
     const byKey = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-    const title = byKey.patientName || byKey.documentTitle || 'Documento';
+    // Keep raw select values for agenda period/weekday
+    (tpl.fields || []).forEach((f) => {
+      if (f.type === 'select' && values[f.key] != null && values[f.key] !== '') {
+        byKey[f.key] = String(values[f.key]);
+      }
+      if (f.key === 'coverTitle' && !byKey[f.key] && tpl.coverTitleDefault) {
+        byKey[f.key] = tpl.coverTitleDefault;
+      }
+      if (f.key === 'agendaDate' && values.agendaDate) {
+        byKey.agendaDate = formatDateBr(values.agendaDate) || String(values.agendaDate);
+      }
+    });
+    const title = byKey.patientName || byKey.documentTitle || byKey.coverTitle || 'Documento';
     const layout = tpl.layout || 'standard';
+
+    if (layout === 'ar-ficha') return renderArFicha(tpl, byKey);
+    if (layout === 'ar-agenda') return renderArAgenda(tpl, byKey);
+    if (layout === 'ar-cover') return renderArCover(tpl, byKey);
 
     if (layout === 'form-card' || layout === 'form-lines' || layout === 'form-badge') {
       const mode = layout === 'form-lines' ? 'lines' : 'card';
@@ -423,12 +748,20 @@
 
   function previewScale(tpl) {
     const [w, h] = paperSize(tpl, state.print);
-    const maxW = tpl.kind === 'label' ? 420 : 460;
-    const maxH = tpl.kind === 'label' ? 320 : 560;
+    const isSmall = tpl.kind === 'label' || tpl.kind === 'ficha';
+    const maxW = isSmall ? 420 : 460;
+    const maxH = isSmall ? 320 : (tpl.kind === 'agenda' ? 640 : 560);
     // ~3.78 px/mm at 96dpi; keep labels readable on screen
     const natural = 3.78;
-    const scale = Math.min(maxW / (w * natural), maxH / (h * natural), tpl.kind === 'label' ? 1.85 : 1.35);
+    const scale = Math.min(maxW / (w * natural), maxH / (h * natural), isSmall ? 1.85 : 1.35);
     return { w, h, scale, pxW: Math.round(w * natural * scale), pxH: Math.round(h * natural * scale) };
+  }
+
+  function kindLabel(kind) {
+    if (kind === 'cover') return 'Capa';
+    if (kind === 'ficha') return 'Ficha';
+    if (kind === 'agenda') return 'Agenda';
+    return 'Etiqueta';
   }
 
   function sheetWrapHtml(tpl, innerHtml, id) {
@@ -447,12 +780,22 @@
         <h1>O que você quer criar agora?</h1>
         <p>Escolha uma opção. O sistema guia cada etapa com textos claros — ideal para o dia a dia no computador da clínica.</p>
       </div>
-      <div class="ds-help"><strong>Dica:</strong> a etiqueta de envelope já deixa telefone e CPF no formato certo. Escolha o visual (cartão, linhas ou destaque) e imprima.</div>
+      <div class="ds-help"><strong>Dica:</strong> use <em>Ficha de paciente</em> e <em>Agenda</em> no visual Dr. Allan Roter. Capas têm nome e dentista editáveis.</div>
       <div class="ds-choice-grid">
+        <button type="button" class="ds-choice" data-ds="start" data-kind="ficha">
+          <span class="ds-choice-icon" aria-hidden="true">F</span>
+          <strong>Ficha de paciente</strong>
+          <span>Clínico ou Ortodontia — número, nome, telefone, CPF e OBS.</span>
+        </button>
+        <button type="button" class="ds-choice" data-ds="start" data-kind="agenda">
+          <span class="ds-choice-icon" aria-hidden="true">A</span>
+          <strong>Agenda diária</strong>
+          <span>CLÍNICO, ORTO ou CIRURGIA — grade para preencher à mão ou na tela.</span>
+        </button>
         <button type="button" class="ds-choice" data-ds="start" data-kind="cover">
           <span class="ds-choice-icon" aria-hidden="true">C</span>
           <strong>Capa de documento</strong>
-          <span>Pastas, prontuários, envelopes e capas de trabalho.</span>
+          <span>Capas de ficha e agenda (nome da capa, dentista e ano).</span>
         </button>
         <button type="button" class="ds-choice" data-ds="start" data-kind="label">
           <span class="ds-choice-icon" aria-hidden="true">E</span>
@@ -480,10 +823,20 @@
       .filter((t) => t.kind === state.kind)
       .slice()
       .sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || String(a.name).localeCompare(String(b.name), 'pt-BR'));
-    const title = state.kind === 'cover' ? 'Escolha o modelo de capa' : 'Escolha o modelo de etiqueta';
-    const hint = state.kind === 'label'
-      ? 'Comece pela Etiqueta de envelope — é o modelo mais usado na recepção.'
-      : 'Toque no cartão do modelo. Você ainda poderá conferir tudo antes de imprimir.';
+    const titles = {
+      cover: 'Escolha o modelo de capa',
+      label: 'Escolha o modelo de etiqueta',
+      ficha: 'Escolha a ficha de paciente',
+      agenda: 'Escolha a agenda'
+    };
+    const hints = {
+      cover: 'Capas Allan Roter: edite o nome da capa, o dentista e o ano.',
+      label: 'Comece pela Etiqueta de envelope — é o modelo mais usado na recepção.',
+      ficha: 'Clínico ou Ortodontia — o selo muda, os campos são os mesmos.',
+      agenda: 'CLÍNICO, ORTO ou CIRURGIA. Depois escolha manhã ou tarde.'
+    };
+    const title = titles[state.kind] || 'Escolha o modelo';
+    const hint = hints[state.kind] || 'Toque no cartão do modelo. Você ainda poderá conferir tudo antes de imprimir.';
     return `
       ${stepsHtml('pick')}
       <div class="ds-screen-head">
@@ -495,7 +848,7 @@
         ${list.map((t) => {
           const [w, h] = paperSize(t, { ...state.print, paper: t.paper === 'custom' ? 'custom' : t.paper, customW: t.widthMm, customH: t.heightMm });
           return `<button type="button" class="ds-choice template ${t.featured ? 'is-featured' : ''}" data-ds="pick" data-id="${esc(t.id)}">
-            <div class="ds-mini-preview" aria-hidden="true"><div class="ds-mini-sheet ${t.kind === 'cover' ? 'cover' : ''} ${String(t.layout || '').startsWith('form-') ? 'formish' : ''}"><b>${esc(t.kind === 'cover' ? 'Capa' : 'Etiqueta')}</b><span>${Math.round(w)}×${Math.round(h)} mm</span></div></div>
+            <div class="ds-mini-preview" aria-hidden="true"><div class="ds-mini-sheet ${t.kind === 'cover' || t.kind === 'agenda' ? 'cover' : ''} ${String(t.layout || '').startsWith('form-') || String(t.layout || '').startsWith('ar-') ? 'formish' : ''}"><b>${esc(kindLabel(t.kind))}</b><span>${Math.round(w)}×${Math.round(h)} mm</span></div></div>
             <strong>${esc(t.name)}</strong>
             <span>${esc(t.blurb || '')}</span>
             <span class="ds-badge">${t.featured ? 'Recomendado · ' : ''}${t.custom ? 'Arte da clínica' : 'Modelo pronto'} · ${esc(t.paper === 'custom' ? `${t.widthMm||'?'}×${t.heightMm||'?'} mm` : t.paper)}</span>
@@ -511,27 +864,35 @@
     const tpl = templateById(state.templateId);
     if (!tpl) return homeScreen();
     const fields = tpl.fields || [];
-    const live = String(tpl.layout || '').startsWith('form-') || tpl.id === 'cover-patient-folder';
+    const live = String(tpl.layout || '').startsWith('form-') || String(tpl.layout || '').startsWith('ar-') || tpl.id === 'cover-patient-folder';
     return `
       ${stepsHtml('fill')}
       <div class="ds-screen-head">
         <div class="ds-kicker">Passo 2 de 3 · ${esc(tpl.name)}</div>
         <h1>Preencha os dados</h1>
-        <p>Digite os dados. Telefone e CPF já saem formatados. ${live ? 'A etiqueta ao lado atualiza enquanto você digita.' : 'No próximo passo você confere a prévia.'}</p>
+        <p>Digite os dados. Telefone e CPF já saem formatados. ${live ? 'A prévia ao lado atualiza enquanto você digita.' : 'No próximo passo você confere a prévia.'}</p>
       </div>
-      <div class="ds-help"><strong>Modelo:</strong> ${esc(tpl.name)}. Nome sai em letras maiúsculas na impressão — não precisa digitar CAPS LOCK.</div>
+      <div class="ds-help"><strong>Modelo:</strong> ${esc(tpl.name)}. Nome do paciente sai em letras maiúsculas na impressão — não precisa digitar CAPS LOCK.</div>
       <div class="ds-workspace">
         <form class="ds-panel" id="ds-fill-form">
           <h2>Informações</h2>
-          <p class="lead">Campos com * são obrigatórios.</p>
+          <p class="lead">Campos com * são obrigatórios. Na agenda, a grade fica em branco para preencher na impressão.</p>
           <div class="ds-form-grid">
             ${fields.map((f) => {
               const type = f.type || 'text';
-              const val = esc(fieldValue(f.key));
+              const rawVal = fieldValue(f.key);
+              const val = esc(rawVal);
               const full = f.full ? 'full' : '';
               const fmt = f.format || '';
               const inputmode = fmt === 'phone' || fmt === 'cpf' ? 'numeric' : (fmt === 'number' ? 'numeric' : 'text');
               const autocomplete = f.key === 'patientName' ? 'name' : f.key === 'phone' ? 'tel' : 'off';
+              if (type === 'select') {
+                const opts = (f.options || []).map((o) => `<option value="${esc(o.value)}" ${String(rawVal) === String(o.value) ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+                return `<div class="ds-field ${full}"><label for="ds-f-${esc(f.key)}">${esc(f.label)}</label>
+                  <select id="ds-f-${esc(f.key)}" name="${esc(f.key)}" data-format="${esc(fmt)}" ${f.required ? 'required' : ''}>
+                    <option value="">Selecione…</option>${opts}
+                  </select></div>`;
+              }
               if (type === 'textarea' || (f.full && f.key === 'notes')) {
                 return `<div class="ds-field ${full}"><label for="ds-f-${esc(f.key)}">${esc(f.label)}</label>
                   <textarea id="ds-f-${esc(f.key)}" name="${esc(f.key)}" maxlength="400" data-format="${esc(fmt)}" placeholder="${esc(f.placeholder || '')}">${val}</textarea></div>`;
@@ -858,20 +1219,22 @@
 
   function onInput(e) {
     const el = e.target;
-    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return;
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) return;
     if (!el.closest('#ds-fill-form')) return;
     const fmt = el.dataset.format || el.name;
-    if (fmt === 'phone' || el.name === 'phone') {
-      const next = formatPhoneBr(el.value);
-      if (el.value !== next) {
-        const pos = el.selectionStart;
-        el.value = next;
-        try { el.setSelectionRange(next.length, next.length); } catch (_) { /* ignore */ }
-        void pos;
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      if (fmt === 'phone' || el.name === 'phone') {
+        const next = formatPhoneBr(el.value);
+        if (el.value !== next) {
+          const pos = el.selectionStart;
+          el.value = next;
+          try { el.setSelectionRange(next.length, next.length); } catch (_) { /* ignore */ }
+          void pos;
+        }
+      } else if (fmt === 'cpf' || el.name === 'cpf') {
+        const next = formatCpf(el.value);
+        if (el.value !== next) el.value = next;
       }
-    } else if (fmt === 'cpf' || el.name === 'cpf') {
-      const next = formatCpf(el.value);
-      if (el.value !== next) el.value = next;
     }
     syncFillFromForm(el.closest('#ds-fill-form'));
   }
@@ -907,6 +1270,17 @@
       (tpl.fields || []).forEach((f) => {
         if (f.type === 'date') state.fields[f.key] = todayIso();
       });
+      if (tpl.coverTitleDefault) state.fields.coverTitle = tpl.coverTitleDefault;
+      if (tpl.layout === 'ar-cover' && !state.fields.year) state.fields.year = '2027';
+      if (tpl.layout === 'ar-agenda') {
+        if (!state.fields.period) state.fields.period = 'manha';
+        try {
+          const wd = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short' }).format(new Date());
+          const map = { seg: 'SEG', ter: 'TER', qua: 'QUA', qui: 'QUI', sex: 'SEX', sáb: 'SÁB', sab: 'SÁB', dom: 'DOM' };
+          const key = String(wd || '').toLowerCase().replace('.', '');
+          state.fields.weekday = map[key] || state.fields.weekday || '';
+        } catch (_) { /* ignore */ }
+      }
       state.screen = 'fill';
       render();
       return;
@@ -1032,6 +1406,7 @@
     root.addEventListener('click', onClick);
     root.addEventListener('submit', onSubmit);
     root.addEventListener('input', onInput);
+    root.addEventListener('change', onInput);
     render();
   }
 
