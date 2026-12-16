@@ -66,6 +66,7 @@
       label: 'Período *',
       type: 'select',
       required: true,
+      full: true,
       options: [
         { value: 'manha', label: 'Só manhã (08:00–13:00)' },
         { value: 'tarde', label: 'Só tarde (13:30–18:00)' },
@@ -77,6 +78,7 @@
       label: 'Tamanho do papel *',
       type: 'select',
       required: true,
+      full: true,
       options: AGENDA_PAPER_OPTIONS.map((p) => ({ value: p.id, label: `${p.label} — ${p.hint}` }))
     },
     { key: 'dentist', label: 'Dentista responsável', placeholder: 'Ex.: Nome do dentista', full: true }
@@ -1145,7 +1147,7 @@
               const type = f.type || 'text';
               const rawVal = fieldValue(f.key);
               const val = esc(rawVal);
-              const full = (f.full || f.key === 'agendaPaper' || f.key === 'serviceDays') ? 'full' : '';
+              const full = (f.full || f.key === 'serviceDays') ? 'full' : '';
               const fmt = f.format || '';
               const inputmode = fmt === 'phone' || fmt === 'cpf' ? 'numeric' : (fmt === 'number' ? 'numeric' : 'text');
               const autocomplete = f.key === 'patientName' ? 'name' : f.key === 'phone' ? 'tel' : 'off';
