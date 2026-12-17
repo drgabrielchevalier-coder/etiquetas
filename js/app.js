@@ -1630,7 +1630,13 @@
     const list = allTemplates()
       .filter((t) => t.kind === state.kind)
       .slice()
-      .sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || String(a.name).localeCompare(String(b.name), 'pt-BR'));
+      .sort((a, b) => {
+        const feat = Number(!!b.featured) - Number(!!a.featured);
+        if (feat !== 0) return feat;
+        // Documentos: manter a ordem aprovada (TCLE → … → comprovante)
+        if (state.kind === 'doc') return 0;
+        return String(a.name).localeCompare(String(b.name), 'pt-BR');
+      });
     const titles = {
       cover: 'Escolha o modelo de capa',
       label: 'Escolha o modelo de etiqueta',
@@ -1711,7 +1717,7 @@
           : `Digite os dados. Telefone e CPF já saem formatados. ${live ? 'A prévia atualiza enquanto você digita.' : 'No próximo passo você confere a prévia.'}`}</p>
       </div>
       <div class="ds-help">${help}</div>
-      <div class="ds-workspace ${isWideArt || isDoc ? 'is-wide-art' : ''}">
+      <div class="ds-workspace ${isWideArt ? 'is-wide-art' : ''}">
         <form class="ds-panel" id="ds-fill-form">
           <h2>${isAgenda ? 'Período e impressão' : (isDoc ? 'Dados do documento' : 'Informações')}</h2>
           <p class="lead">${lead}</p>
@@ -1762,7 +1768,7 @@
         ${live ? `<section class="ds-panel ds-live-preview">
           <h2>Prévia ao vivo</h2>
           <p class="lead">${isAgenda ? 'Folhas geradas a partir do intervalo (mostra até 2 aqui).' : (isDoc ? 'Documento A4 com a marca — atualiza ao digitar.' : 'Como fica a arte com os dados digitados.')}</p>
-          <div class="ds-preview-pad ${isWideArt || isDoc ? 'is-wide' : ''}" id="ds-live-pad">${liveHtml}</div>
+          <div class="ds-preview-pad ${isWideArt ? 'is-wide' : ''}" id="ds-live-pad">${liveHtml}</div>
         </section>` : ''}
       </div>`;
   }
@@ -1781,7 +1787,7 @@
       ? ' · empacota até 2 por A4 deitada'
       : '';
     const isDoc = tpl.kind === 'doc' || tpl.layout === 'ar-doc';
-    const isWideArt = (!isAgenda && tpl.kind === 'ficha' && w >= 200) || isDoc;
+    const isWideArt = !isAgenda && tpl.kind === 'ficha' && w >= 200;
     const lead = isAgenda
       ? `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${sheetLabel(agendaSpec?.pages.length || 0)} · ${Number(state.print.copies) || 1} jogo(s)`
       : `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${Number(state.print.copies) || 1} cópia(s)${packNote}`;
