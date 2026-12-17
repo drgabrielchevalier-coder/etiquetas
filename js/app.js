@@ -99,9 +99,9 @@
       required: true,
       full: true,
       options: [
-        { value: 'manha', label: 'Só manhã (08:00–13:00)' },
-        { value: 'tarde', label: 'Só tarde (13:30–18:00)' },
-        { value: 'ambos', label: 'Manhã e tarde (2 folhas por dia)' }
+        { value: 'manha', label: 'Só manhã (08:00–13:00 · 30 min)' },
+        { value: 'tarde', label: 'Só tarde (13:30–18:00 · 30 min)' },
+        { value: 'ambos', label: 'Manhã e tarde (2 folhas por dia · 30 min)' }
       ]
     },
     {
