@@ -1265,15 +1265,20 @@
     </div>`;
   }
 
+  function sheetLabel(n) {
+    const c = Math.max(0, Number(n) || 0);
+    return c === 1 ? '1 folha' : `${c} folhas`;
+  }
+
   function previewScale(tpl, values) {
     const [w, h] = paperSize(tpl, state.print, values || state.fields);
     const isFichaWide = tpl.kind === 'ficha' && w >= 200;
     const isSmall = tpl.kind === 'label' || tpl.kind === 'ficha';
-    const maxW = isFichaWide ? 720 : (isSmall ? 420 : 460);
-    const maxH = isFichaWide ? 280 : (isSmall ? 320 : (tpl.kind === 'agenda' ? 640 : 560));
-    // ~3.78 px/mm at 96dpi; keep labels readable on screen
+    // Wide ORTO ficha uses full-width workspace; keep under ~1100px so it never clips
+    const maxW = isFichaWide ? 1100 : (isSmall ? 420 : 460);
+    const maxH = isFichaWide ? 380 : (isSmall ? 320 : (tpl.kind === 'agenda' ? 640 : 560));
     const natural = 3.78;
-    const scale = Math.min(maxW / (w * natural), maxH / (h * natural), isFichaWide ? 1.15 : (isSmall ? 1.85 : 1.35));
+    const scale = Math.min(maxW / (w * natural), maxH / (h * natural), isFichaWide ? 1.05 : (isSmall ? 1.85 : 1.35));
     return { w, h, scale, pxW: Math.round(w * natural * scale), pxH: Math.round(h * natural * scale) };
   }
 
@@ -1465,6 +1470,8 @@
     ];
     const schedule = tpl.schedule || 'clinico';
     const serviceDaySet = new Set(parseServiceDays(fieldValue('serviceDays') || defaultServiceDays(schedule), schedule));
+    const [artW] = paperSize(tpl, state.print, state.fields);
+    const isWideArt = !isAgenda && tpl.kind === 'ficha' && artW >= 200;
     return `
       ${stepsHtml('fill')}
       <div class="ds-screen-head">
@@ -1472,10 +1479,10 @@
         <h1>${isAgenda ? 'Monte o período da agenda' : 'Preencha os dados'}</h1>
         <p>${isAgenda
           ? 'De data tal até data tal + dias de atendimento: calculamos só os dias certos e a prévia.'
-          : `Digite os dados. Telefone e CPF já saem formatados. ${live ? 'A prévia ao lado atualiza enquanto você digita.' : 'No próximo passo você confere a prévia.'}`}</p>
+          : `Digite os dados. Telefone e CPF já saem formatados. ${live ? 'A prévia atualiza enquanto você digita.' : 'No próximo passo você confere a prévia.'}`}</p>
       </div>
       <div class="ds-help">${help}</div>
-      <div class="ds-workspace">
+      <div class="ds-workspace ${isWideArt ? 'is-wide-art' : ''}">
         <form class="ds-panel" id="ds-fill-form">
           <h2>${isAgenda ? 'Período e impressão' : 'Informações'}</h2>
           <p class="lead">${lead}</p>
@@ -1525,7 +1532,7 @@
         ${live ? `<section class="ds-panel ds-live-preview">
           <h2>Prévia ao vivo</h2>
           <p class="lead">${isAgenda ? 'Folhas geradas a partir do intervalo (mostra até 2 aqui).' : 'Como fica a arte com os dados digitados.'}</p>
-          <div class="ds-preview-pad" id="ds-live-pad">${liveHtml}</div>
+          <div class="ds-preview-pad ${isWideArt ? 'is-wide' : ''}" id="ds-live-pad">${liveHtml}</div>
         </section>` : ''}
       </div>`;
   }
@@ -1543,8 +1550,9 @@
     const packNote = (!isAgenda && size.pack === PACK_A4_LAND_2)
       ? ' · empacota até 2 por A4 deitada'
       : '';
+    const isWideArt = !isAgenda && tpl.kind === 'ficha' && w >= 200;
     const lead = isAgenda
-      ? `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${agendaSpec?.pages.length || 0} folha(s) · ${Number(state.print.copies) || 1} jogo(s)`
+      ? `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${sheetLabel(agendaSpec?.pages.length || 0)} · ${Number(state.print.copies) || 1} jogo(s)`
       : `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${Number(state.print.copies) || 1} cópia(s)${packNote}`;
     const previewBody = isAgenda
       ? agendaPreviewStackHtml(tpl, state.fields, { limit: 6 })
@@ -1559,12 +1567,12 @@
         <h1>Revisar, enfileirar ou imprimir</h1>
         <p>Confira a prévia com a predefinição <strong>${esc(preset.name)}</strong>. Papel: ${esc(paperHint)}.</p>
       </div>
-      <div class="ds-workspace">
+      <div class="ds-workspace ${isWideArt ? 'is-wide-art' : ''}">
         <section class="ds-panel">
           <h2>Prévia</h2>
           <p class="lead">${lead}</p>
           ${isAgenda ? agendaDaysSummaryHtml(state.fields, tpl) : ''}
-          <div class="ds-preview-pad">${previewBody}</div>
+          <div class="ds-preview-pad ${isWideArt ? 'is-wide' : ''}">${previewBody}</div>
           <p class="ds-preview-caption">Prévia na tela no tamanho da predefinição ativa. A impressão usa milímetros reais.</p>
         </section>
         <section class="ds-panel">
@@ -1623,7 +1631,7 @@
         </article>`).join('')}
       </div>` : `<div class="ds-empty"><strong>Fila vazia</strong>Na revisão de qualquer arte, toque em “Enviar para a fila”.</div>`}
       <div class="ds-actions">
-        ${items.length ? `<button type="button" class="ds-btn primary" data-ds="queue-print-all">Imprimir lote agora (${totals.sheets} folhas)</button>
+        ${items.length ? `<button type="button" class="ds-btn primary" data-ds="queue-print-all">Imprimir lote agora (${sheetLabel(totals.sheets)})</button>
         <button type="button" class="ds-btn danger" data-ds="queue-clear">Limpar fila</button>` : ''}
         <button type="button" class="ds-btn" data-ds="goto" data-screen="home">← Início</button>
       </div>`;
