@@ -1580,7 +1580,7 @@
           <div class="ds-help"><strong>Fila:</strong> monte um lote (vários dentistas/pacientes). Fichas ORTO empacotam 2 por A4 deitada. Agora: ${q.jobs} item(ns) · ${q.sheets} folha(s).</div>
           <div class="ds-form-grid">
             <div class="ds-field full"><label for="ds-preview-preset">Predefinição</label>
-              <select id="ds-preview-preset" data-ds="use-preset">
+              <select id="ds-preview-preset">
                 ${store.presets.map((pr) => `<option value="${esc(pr.id)}" ${pr.id === store.activePresetId ? 'selected' : ''}>${esc(pr.name)}</option>`).join('')}
               </select></div>
             <div class="ds-field"><label for="ds-copies">${isAgenda ? 'Jogos (todas as folhas)' : 'Cópias'}</label>
@@ -2060,15 +2060,13 @@
   function onInput(e) {
     const el = e.target;
     if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) return;
-    if (el.id === 'ds-preview-preset' || (el.dataset.ds === 'use-preset' && el instanceof HTMLSelectElement)) {
-      if (setActivePreset(el.value)) {
+    // Só no change (não no click/input): re-render no clique fechava o dropdown
+    if (e.type === 'change' && (el.id === 'ds-preview-preset' || el.id === 'ds-preset-pick')) {
+      const prev = state.activePresetId;
+      if (el.value && el.value !== prev && setActivePreset(el.value)) {
         toast(`Predefinição “${activePreset().name}” ativa — tamanhos atualizados.`);
         render();
       }
-      return;
-    }
-    if (el.id === 'ds-preset-pick' && el.closest('#ds-settings-form')) {
-      if (setActivePreset(el.value)) render();
       return;
     }
     if (!el.closest('#ds-fill-form')) return;
@@ -2139,15 +2137,6 @@
     if (action === 'set-paper') {
       state.print.paper = btn.dataset.paper || 'A4';
       render();
-      return;
-    }
-    if (action === 'use-preset') {
-      // handled on change via select; keep for button fallbacks
-      const id = btn.value || btn.dataset.id;
-      if (id && setActivePreset(id)) {
-        toast(`Predefinição “${activePreset().name}” ativa.`);
-        render();
-      }
       return;
     }
     if (action === 'print') {
