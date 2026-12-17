@@ -37,6 +37,35 @@
   };
   const QUEUE_KEY = 'etiquetaStudio.queue.v1';
 
+  /** Empacota 2 fichas por folha A4 paisagem (uma sob a outra). */
+  const PACK_A4_LAND_2 = 'a4-land-2';
+  const A4_LAND = MM['A4 paisagem'];
+
+  const DEFAULT_SIZE_MAP = {
+    'ficha-ortodontia': { widthMm: 260, heightMm: 90, marginMm: 5, pack: PACK_A4_LAND_2 },
+    'ficha-clinico': { widthMm: 120, heightMm: 70, marginMm: 5, pack: 'none' }
+  };
+
+  function defaultPreset() {
+    return {
+      id: 'allan-roter',
+      name: 'Allan Roter',
+      orgName: BRAND.doctor,
+      brandDoctor: BRAND.doctor,
+      brandTagline: BRAND.tagline,
+      sizes: { ...DEFAULT_SIZE_MAP },
+      print: {
+        paper: 'A4',
+        copies: 1,
+        marginMm: 5,
+        customW: 70,
+        customH: 30,
+        showClinic: true,
+        printerHint: 'laser'
+      }
+    };
+  }
+
   const ENVELOPE_FIELDS = [
     { key: 'folderCode', label: 'Número', placeholder: 'Ex.: 142', format: 'number' },
     { key: 'patientName', label: 'Nome *', required: true, placeholder: 'Ex.: Nome do paciente', format: 'name', full: true },
@@ -112,10 +141,11 @@
       id: 'ficha-ortodontia',
       kind: 'ficha',
       name: 'Ficha de paciente — Ortodontia',
-      blurb: 'Mesmo layout da ficha, com selo ORTODONTIA.',
+      blurb: '26 × 9 cm — até 2 por folha A4 deitada (paisagem).',
       paper: 'custom',
-      widthMm: 120,
-      heightMm: 70,
+      widthMm: 260,
+      heightMm: 90,
+      pack: PACK_A4_LAND_2,
       layout: 'ar-ficha',
       category: 'ORTODONTIA',
       featured: true,
@@ -125,7 +155,7 @@
       id: 'agenda-clinico',
       kind: 'agenda',
       name: 'Agenda diária — CLÍNICO',
-      blurb: 'Grade com horário, paciente, procedimento, telefone e confirmação.',
+      blurb: 'Horários de 30 em 30 min — paciente, procedimento, telefone e confirmação.',
       paper: 'A4',
       layout: 'ar-agenda',
       category: 'CLÍNICO',
@@ -148,7 +178,7 @@
       id: 'agenda-cirurgia',
       kind: 'agenda',
       name: 'Agenda diária — CIRURGIA',
-      blurb: 'Agenda de cirurgia com os mesmos campos editáveis.',
+      blurb: 'Horários de 30 em 30 min — mesmos campos da agenda clínica.',
       paper: 'A4',
       layout: 'ar-agenda',
       category: 'CIRURGIA',
@@ -350,7 +380,7 @@
     paper: 'A4',
     orientation: 'portrait',
     copies: 1,
-    marginMm: 8,
+    marginMm: 5,
     customW: 70,
     customH: 30,
     showClinic: true,
@@ -363,6 +393,7 @@
     templateId: '',
     fields: {},
     print: { ...DEFAULT_PRINT },
+    activePresetId: 'allan-roter',
     editingCustomId: '',
     draftCustom: null,
     toastTimer: 0
@@ -370,26 +401,53 @@
 
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const STORAGE_KEY = 'etiquetaStudio.v1';
-  const clinicName = () => {
-    try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-      const name = String(raw.orgName || '').trim();
-      return name || BRAND.doctor;
-    } catch (_) {
-      return BRAND.doctor;
-    }
-  };
+
+  function normalizePreset(raw) {
+    const base = defaultPreset();
+    const p = raw && typeof raw === 'object' ? raw : {};
+    const sizes = { ...base.sizes, ...(p.sizes && typeof p.sizes === 'object' ? p.sizes : {}) };
+    Object.keys(sizes).forEach((k) => {
+      const s = sizes[k] || {};
+      sizes[k] = {
+        widthMm: Math.max(15, Number(s.widthMm) || base.sizes[k]?.widthMm || 70),
+        heightMm: Math.max(10, Number(s.heightMm) || base.sizes[k]?.heightMm || 30),
+        marginMm: Math.max(0, Math.min(30, Number(s.marginMm ?? base.sizes[k]?.marginMm ?? 5))),
+        pack: s.pack === PACK_A4_LAND_2 ? PACK_A4_LAND_2 : 'none'
+      };
+    });
+    return {
+      id: String(p.id || base.id),
+      name: String(p.name || base.name).trim() || base.name,
+      orgName: String(p.orgName || '').trim(),
+      brandDoctor: String(p.brandDoctor || base.brandDoctor).trim() || base.brandDoctor,
+      brandTagline: String(p.brandTagline || base.brandTagline).trim() || base.brandTagline,
+      sizes,
+      print: { ...DEFAULT_PRINT, ...base.print, ...(p.print && typeof p.print === 'object' ? p.print : {}) }
+    };
+  }
 
   function loadStore() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      let presets = Array.isArray(raw.presets) ? raw.presets.map(normalizePreset) : [];
+      if (!presets.length) {
+        const migrated = defaultPreset();
+        migrated.orgName = String(raw.orgName || migrated.orgName).trim();
+        migrated.print = { ...DEFAULT_PRINT, ...(raw.print && typeof raw.print === 'object' ? raw.print : {}), ...migrated.print };
+        presets = [migrated];
+      }
+      const activePresetId = String(raw.activePresetId || presets[0].id);
+      const active = presets.find((p) => p.id === activePresetId) || presets[0];
       return {
-        orgName: String(raw.orgName || '').trim(),
+        orgName: String(raw.orgName || active.orgName || '').trim(),
         customs: Array.isArray(raw.customs) ? raw.customs : [],
-        print: { ...DEFAULT_PRINT, ...(raw.print && typeof raw.print === 'object' ? raw.print : {}) }
+        print: { ...DEFAULT_PRINT, ...active.print, ...(raw.print && typeof raw.print === 'object' ? raw.print : {}) },
+        presets,
+        activePresetId: active.id
       };
     } catch (_) {
-      return { orgName: '', customs: [], print: { ...DEFAULT_PRINT } };
+      const p = defaultPreset();
+      return { orgName: p.orgName, customs: [], print: { ...DEFAULT_PRINT, ...p.print }, presets: [p], activePresetId: p.id };
     }
   }
 
@@ -398,16 +456,80 @@
     const next = {
       orgName: partial.orgName !== undefined ? String(partial.orgName || '').trim() : cur.orgName,
       customs: partial.customs !== undefined ? partial.customs : cur.customs,
-      print: partial.print !== undefined ? { ...DEFAULT_PRINT, ...partial.print } : cur.print
+      print: partial.print !== undefined ? { ...DEFAULT_PRINT, ...partial.print } : cur.print,
+      presets: partial.presets !== undefined ? partial.presets.map(normalizePreset) : cur.presets,
+      activePresetId: partial.activePresetId !== undefined ? String(partial.activePresetId) : cur.activePresetId
     };
+    if (!next.presets.some((p) => p.id === next.activePresetId) && next.presets[0]) {
+      next.activePresetId = next.presets[0].id;
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     state.print = { ...next.print };
+    state.activePresetId = next.activePresetId;
     return next;
+  }
+
+  function activePreset() {
+    const store = loadStore();
+    return store.presets.find((p) => p.id === store.activePresetId) || store.presets[0] || defaultPreset();
+  }
+
+  function setActivePreset(id) {
+    const store = loadStore();
+    const preset = store.presets.find((p) => p.id === id);
+    if (!preset) return null;
+    saveStore({
+      activePresetId: preset.id,
+      orgName: preset.orgName || store.orgName,
+      print: { ...store.print, ...preset.print }
+    });
+    return preset;
+  }
+
+  function brandNow() {
+    const p = activePreset();
+    return {
+      doctor: p.brandDoctor || BRAND.doctor,
+      tagline: p.brandTagline || BRAND.tagline,
+      monogram: BRAND.monogram,
+      logoSrc: BRAND.logoSrc
+    };
+  }
+
+  const clinicName = () => {
+    const store = loadStore();
+    const name = String(store.orgName || activePreset().orgName || '').trim();
+    return name || brandNow().doctor;
+  };
+
+  function sizeForTemplate(tpl) {
+    if (!tpl) return { widthMm: 70, heightMm: 30, marginMm: 5, pack: 'none' };
+    const preset = activePreset();
+    const fromPreset = preset.sizes?.[tpl.id];
+    const fallback = DEFAULT_SIZE_MAP[tpl.id] || {};
+    return {
+      widthMm: Math.max(15, Number(fromPreset?.widthMm ?? tpl.widthMm ?? fallback.widthMm ?? state.print.customW ?? 70)),
+      heightMm: Math.max(10, Number(fromPreset?.heightMm ?? tpl.heightMm ?? fallback.heightMm ?? state.print.customH ?? 30)),
+      marginMm: Math.max(0, Math.min(30, Number(fromPreset?.marginMm ?? fallback.marginMm ?? state.print.marginMm ?? 5))),
+      pack: (fromPreset?.pack || tpl.pack || fallback.pack || 'none') === PACK_A4_LAND_2 ? PACK_A4_LAND_2 : 'none'
+    };
+  }
+
+  function withEffectiveSize(tpl) {
+    if (!tpl) return null;
+    const size = sizeForTemplate(tpl);
+    return {
+      ...tpl,
+      widthMm: size.widthMm,
+      heightMm: size.heightMm,
+      pack: size.pack,
+      paper: tpl.kind === 'label' || tpl.kind === 'ficha' ? 'custom' : tpl.paper
+    };
   }
 
   function allTemplates() {
     const customs = loadStore().customs.map((c) => ({ ...c, custom: true }));
-    return [...BUILTIN, ...customs];
+    return [...BUILTIN, ...customs].map(withEffectiveSize);
   }
 
   function templateById(id) {
@@ -484,8 +606,9 @@
 
   function paperSize(tpl, print, values) {
     if (tpl?.kind === 'label' || tpl?.kind === 'ficha' || print.paper === 'custom') {
-      const w = Number(tpl?.widthMm || print.customW || 70);
-      const h = Number(tpl?.heightMm || print.customH || 30);
+      const size = sizeForTemplate(tpl);
+      const w = Number(size.widthMm || print.customW || 70);
+      const h = Number(size.heightMm || print.customH || 30);
       return [Math.max(15, w), Math.max(10, h)];
     }
     if (tpl?.kind === 'agenda') {
@@ -646,7 +769,8 @@
   }
 
   function brandLogoHtml(size) {
-    return `<div class="ar-logo ${size || ''}"><img src="${esc(BRAND.logoSrc)}" alt="${esc(BRAND.doctor)} — ${esc(BRAND.tagline)}"></div>`;
+    const b = brandNow();
+    return `<div class="ar-logo ${size || ''}"><img src="${esc(b.logoSrc)}" alt="${esc(b.doctor)} — ${esc(b.tagline)}"></div>`;
   }
 
   const LEGEND_COLORS = {
@@ -682,7 +806,7 @@
   function queueTotals(items) {
     const list = items || loadQueue();
     const jobs = list.length;
-    const sheets = list.reduce((sum, j) => sum + (Number(j.sheetCount) || 1) * (Number(j.copies) || 1), 0);
+    const sheets = estimateQueueSheets(list);
     return { jobs, sheets };
   }
 
@@ -709,24 +833,145 @@
   }
 
   function tplSnapshot(tpl) {
+    const eff = withEffectiveSize(tpl) || tpl;
     return {
-      id: tpl.id,
-      kind: tpl.kind,
-      name: tpl.name,
-      layout: tpl.layout,
-      schedule: tpl.schedule || null,
-      category: tpl.category || null,
-      coverTitleDefault: tpl.coverTitleDefault || null,
-      paper: tpl.paper,
-      widthMm: tpl.widthMm,
-      heightMm: tpl.heightMm,
-      theme: tpl.theme || null,
-      fields: tpl.fields || []
+      id: eff.id,
+      kind: eff.kind,
+      name: eff.name,
+      layout: eff.layout,
+      schedule: eff.schedule || null,
+      category: eff.category || null,
+      coverTitleDefault: eff.coverTitleDefault || null,
+      paper: eff.paper,
+      widthMm: eff.widthMm,
+      heightMm: eff.heightMm,
+      pack: eff.pack || 'none',
+      theme: eff.theme || null,
+      fields: eff.fields || []
     };
   }
 
   function resolveJobTemplate(job) {
-    return templateById(job.templateId) || job.tpl || null;
+    const live = templateById(job.templateId);
+    if (live) return live;
+    return job.tpl ? withEffectiveSize(job.tpl) : null;
+  }
+
+  function canPackFicha(tpl) {
+    if (!tpl) return false;
+    if (tpl.kind !== 'ficha' && tpl.kind !== 'label') return false;
+    return sizeForTemplate(tpl).pack === PACK_A4_LAND_2;
+  }
+
+  function packSlotHtml(tpl, fields, artW, artH) {
+    return `<div class="ds-pack-slot" style="width:${artW}mm;height:${artH}mm">${renderArtHtml(tpl, fields)}</div>`;
+  }
+
+  function buildPackedSheetHtml(slots, sheetMargin) {
+    const [sw, sh] = A4_LAND;
+    const pad = Math.max(0, Number(sheetMargin) || 0);
+    const bodies = slots.map((s) => s || '<div class="ds-pack-slot is-empty" aria-hidden="true"></div>').join('');
+    return `<div class="ds-print-page ds-pack-sheet" style="width:${sw}mm;height:${sh}mm;padding:${pad}mm;box-sizing:border-box">${bodies}</div>`;
+  }
+
+  function expandJobInstances(job) {
+    const tpl = resolveJobTemplate(job);
+    if (!tpl) return [];
+    const fields = job.fields || {};
+    const copies = Math.max(1, Number(job.copies) || 1);
+    const instances = [];
+    if (tpl.layout === 'ar-agenda') {
+      const spec = buildAgendaPageSpecs(fields, tpl);
+      if (spec.error || !spec.pages.length) return [{ error: spec.error || 'Agenda sem páginas.' }];
+      for (let c = 0; c < copies; c += 1) {
+        spec.pages.forEach((page) => {
+          instances.push({
+            tpl,
+            fields: agendaValuesForPage(fields, page),
+            packable: false
+          });
+        });
+      }
+      return instances;
+    }
+    for (let c = 0; c < copies; c += 1) {
+      instances.push({ tpl, fields, packable: canPackFicha(tpl) });
+    }
+    return instances;
+  }
+
+  function buildPrintBundle(jobs, marginOverride) {
+    const list = jobs || [];
+    if (!list.length) return { html: '', error: 'Nada para imprimir.', w: 210, h: 297, sheetCount: 0 };
+    const defaultMargin = Math.max(0, Math.min(30, Number(marginOverride ?? state.print.marginMm ?? 0)));
+    let html = '';
+    let sheetCount = 0;
+    let pageW = 210;
+    let pageH = 297;
+    let packBuf = [];
+
+    const flushPack = () => {
+      if (!packBuf.length) return;
+      const first = packBuf[0];
+      const size = sizeForTemplate(first.tpl);
+      const artW = size.widthMm;
+      const artH = size.heightMm;
+      const sheetMargin = size.marginMm ?? defaultMargin;
+      while (packBuf.length) {
+        const a = packBuf.shift();
+        const b = packBuf.length ? packBuf.shift() : null;
+        const slots = [
+          packSlotHtml(a.tpl, a.fields, artW, artH),
+          b ? packSlotHtml(b.tpl, b.fields, artW, artH) : null
+        ];
+        html += buildPackedSheetHtml(slots, sheetMargin);
+        sheetCount += 1;
+        pageW = A4_LAND[0];
+        pageH = A4_LAND[1];
+      }
+    };
+
+    for (const job of list) {
+      const instances = expandJobInstances(job);
+      if (instances[0]?.error) return { html: '', error: instances[0].error, w: pageW, h: pageH, sheetCount: 0 };
+      for (const inst of instances) {
+        if (inst.packable) {
+          packBuf.push(inst);
+        } else {
+          flushPack();
+          const [w, h] = paperSize(inst.tpl, { ...state.print, paper: inst.fields.agendaPaper || inst.tpl.paper || state.print.paper }, inst.fields);
+          const m = sizeForTemplate(inst.tpl).marginMm ?? defaultMargin;
+          html += `<div class="ds-print-page" style="width:${w}mm;height:${h}mm;padding:${m}mm;box-sizing:border-box;overflow:hidden">${renderArtHtml(inst.tpl, inst.fields)}</div>`;
+          sheetCount += 1;
+          pageW = w;
+          pageH = h;
+        }
+      }
+    }
+    flushPack();
+    return { html, error: '', w: pageW, h: pageH, sheetCount };
+  }
+
+  function estimateQueueSheets(jobs) {
+    const list = jobs || loadQueue();
+    let sheets = 0;
+    let packUnits = 0;
+    for (const job of list) {
+      const tpl = resolveJobTemplate(job);
+      const copies = Math.max(1, Number(job.copies) || 1);
+      if (!tpl) {
+        sheets += (Number(job.sheetCount) || 1) * copies;
+        continue;
+      }
+      if (tpl.layout === 'ar-agenda') {
+        sheets += (Number(job.sheetCount) || 1) * copies;
+        continue;
+      }
+      if (canPackFicha(tpl)) packUnits += copies;
+      else sheets += copies;
+    }
+    sheets += Math.ceil(packUnits / 2) || 0;
+    return sheets;
   }
 
   function iconSvg(name) {
@@ -757,14 +1002,13 @@
 
   function agendaSlots(period, schedule) {
     if (schedule === 'orto') {
-      // Folhas de referência: 1ª 08:00–14:20 · 2ª 14:30–18:50 (10 em 10 min)
+      // Folhas de referência ORTO: 1ª 08:00–14:20 · 2ª 14:30–18:50 (10 em 10 min)
       if (period === 'tarde') return buildTimeSlots(14, 30, 18, 50, 10);
       return buildTimeSlots(8, 0, 14, 20, 10);
     }
-    if (period === 'tarde') {
-      return ['13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00'];
-    }
-    return ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '13:00'];
+    // CLÍNICO / CIRURGIA: meia em meia hora (uma linha por horário)
+    if (period === 'tarde') return buildTimeSlots(13, 30, 18, 0, 30);
+    return buildTimeSlots(8, 0, 13, 0, 30);
   }
 
   function weekdayOptions(schedule) {
@@ -817,8 +1061,8 @@
     const cat = esc(tpl.category || 'CLÍNICO');
     const dateShow = byKey.agendaDate || '';
     const days = weekdayOptions(schedule).map((d) => `<label class="ar-day ${day === d ? 'is-on' : ''}"><span class="ar-day-box">${day === d ? '✓' : ''}</span>${d}</label>`).join('');
-    const rowsPerSlot = isOrto ? 1 : 2;
-    const rows = slots.map((t) => Array.from({ length: rowsPerSlot }, () => `<tr>
+    // 1 linha por horário: clínico/cirúrgico 30 min · ORTO 10 min (agendaSlots)
+    const rows = slots.map((t) => `<tr>
         <td class="ar-td-time">${esc(t)}</td>
         <td class="ar-td-fill"></td>
         <td class="ar-td-fill"></td>
@@ -826,7 +1070,7 @@
         <td class="ar-td-confirm">
           <span class="ar-c green"></span><span class="ar-c red"></span><span class="ar-c blue"></span><span class="ar-c orange"></span>
         </td>
-      </tr>`).join('')).join('');
+      </tr>`).join('');
     const showNotes = isOrto ? period === 'tarde' : period === 'manha';
     const titleBlock = isOrto
       ? `<h1>AGENDA DIÁRIA</h1>
@@ -1023,12 +1267,13 @@
 
   function previewScale(tpl, values) {
     const [w, h] = paperSize(tpl, state.print, values || state.fields);
+    const isFichaWide = tpl.kind === 'ficha' && w >= 200;
     const isSmall = tpl.kind === 'label' || tpl.kind === 'ficha';
-    const maxW = isSmall ? 420 : 460;
-    const maxH = isSmall ? 320 : (tpl.kind === 'agenda' ? 640 : 560);
+    const maxW = isFichaWide ? 720 : (isSmall ? 420 : 460);
+    const maxH = isFichaWide ? 280 : (isSmall ? 320 : (tpl.kind === 'agenda' ? 640 : 560));
     // ~3.78 px/mm at 96dpi; keep labels readable on screen
     const natural = 3.78;
-    const scale = Math.min(maxW / (w * natural), maxH / (h * natural), isSmall ? 1.85 : 1.35);
+    const scale = Math.min(maxW / (w * natural), maxH / (h * natural), isFichaWide ? 1.15 : (isSmall ? 1.85 : 1.35));
     return { w, h, scale, pxW: Math.round(w * natural * scale), pxH: Math.round(h * natural * scale) };
   }
 
@@ -1143,8 +1388,8 @@
         </button>
         <button type="button" class="ds-choice" data-ds="goto" data-screen="settings">
           <span class="ds-choice-icon" aria-hidden="true">P</span>
-          <strong>Papel e impressão</strong>
-          <span>Papel padrão, margens e cópias. Agora: ${esc(state.print.paper)}.</span>
+          <strong>Predefinições e tamanhos</strong>
+          <span>Marca, larguras, margens e empacotamento. Ativa: ${esc(activePreset().name)} · papel ${esc(state.print.paper)}.</span>
           <span class="ds-badge">Ajustes</span>
         </button>
       </div>
@@ -1289,21 +1534,30 @@
     const tpl = templateById(state.templateId);
     if (!tpl) return homeScreen();
     const isAgenda = tpl.layout === 'ar-agenda';
+    const size = sizeForTemplate(tpl);
     const [w, h] = paperSize(tpl, state.print, state.fields);
     const agendaSpec = isAgenda ? buildAgendaPageSpecs(state.fields, tpl) : null;
     const q = queueTotals();
+    const store = loadStore();
+    const preset = activePreset();
+    const packNote = (!isAgenda && size.pack === PACK_A4_LAND_2)
+      ? ' · empacota até 2 por A4 deitada'
+      : '';
     const lead = isAgenda
       ? `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${agendaSpec?.pages.length || 0} folha(s) · ${Number(state.print.copies) || 1} jogo(s)`
-      : `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${Number(state.print.copies) || 1} cópia(s)`;
+      : `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${Number(state.print.copies) || 1} cópia(s)${packNote}`;
     const previewBody = isAgenda
       ? agendaPreviewStackHtml(tpl, state.fields, { limit: 6 })
       : sheetWrapHtml(tpl, renderArtHtml(tpl, state.fields));
+    const paperHint = isAgenda
+      ? (state.fields.agendaPaper || 'A4')
+      : (size.pack === PACK_A4_LAND_2 ? 'A4 paisagem (empacotada)' : `${Math.round(w)}×${Math.round(h)} mm`);
     return `
       ${stepsHtml('preview')}
       <div class="ds-screen-head">
         <div class="ds-kicker">Passo 3 de 3 · conferência</div>
         <h1>Revisar, enfileirar ou imprimir</h1>
-        <p>Confira a prévia. Envie para a fila (lote com outras artes) ou imprima agora. Papel: ${esc(isAgenda ? (state.fields.agendaPaper || 'A4') : state.print.paper)}.</p>
+        <p>Confira a prévia com a predefinição <strong>${esc(preset.name)}</strong>. Papel: ${esc(paperHint)}.</p>
       </div>
       <div class="ds-workspace">
         <section class="ds-panel">
@@ -1311,16 +1565,20 @@
           <p class="lead">${lead}</p>
           ${isAgenda ? agendaDaysSummaryHtml(state.fields, tpl) : ''}
           <div class="ds-preview-pad">${previewBody}</div>
-          <p class="ds-preview-caption">Isto é só uma prévia na tela. A impressão usa o tamanho real em milímetros.</p>
+          <p class="ds-preview-caption">Prévia na tela no tamanho da predefinição ativa. A impressão usa milímetros reais.</p>
         </section>
         <section class="ds-panel">
           <h2>Fila ou impressão</h2>
-          <div class="ds-help"><strong>Fila:</strong> monte um lote (vários dentistas/pacientes) e imprima tudo depois. Agora na fila: ${q.jobs} item(ns) · ${q.sheets} folha(s).</div>
+          <div class="ds-help"><strong>Fila:</strong> monte um lote (vários dentistas/pacientes). Fichas ORTO empacotam 2 por A4 deitada. Agora: ${q.jobs} item(ns) · ${q.sheets} folha(s).</div>
           <div class="ds-form-grid">
+            <div class="ds-field full"><label for="ds-preview-preset">Predefinição</label>
+              <select id="ds-preview-preset" data-ds="use-preset">
+                ${store.presets.map((pr) => `<option value="${esc(pr.id)}" ${pr.id === store.activePresetId ? 'selected' : ''}>${esc(pr.name)}</option>`).join('')}
+              </select></div>
             <div class="ds-field"><label for="ds-copies">${isAgenda ? 'Jogos (todas as folhas)' : 'Cópias'}</label>
               <input id="ds-copies" type="number" min="1" max="20" value="${esc(state.print.copies || 1)}"></div>
             <div class="ds-field"><label for="ds-margin">Margem (mm)</label>
-              <input id="ds-margin" type="number" min="0" max="30" step="0.5" value="${esc(state.print.marginMm ?? 8)}"></div>
+              <input id="ds-margin" type="number" min="0" max="30" step="0.5" value="${esc(size.marginMm ?? state.print.marginMm ?? 5)}"></div>
           </div>
           <div class="ds-actions">
             <button type="button" class="ds-btn primary" data-ds="queue-add">Enviar para a fila</button>
@@ -1342,14 +1600,19 @@
         <h1>Fila de impressão</h1>
         <p>Revise o que vai sair na impressora. Remova o que não precisar e imprima o lote de uma vez.</p>
       </div>
-      <div class="ds-help"><strong>Resumo:</strong> ${totals.jobs} item(ns) · ${totals.sheets} folha(s) no total.</div>
+      <div class="ds-help"><strong>Resumo:</strong> ${totals.jobs} item(ns) · ${totals.sheets} folha(s) no total (fichas ORTO: até 2 por A4 deitada).</div>
       ${items.length ? `<div class="ds-queue-list">
         ${items.map((job, idx) => `<article class="ds-queue-item" data-qid="${esc(job.id)}">
           <div class="ds-queue-item-main">
             <strong>${idx + 1}. ${esc(jobSummaryLabel(job))}</strong>
-            <small>${esc(kindLabel(job.kind))} · ${(Number(job.sheetCount) || 1)} folha(s) × ${(Number(job.copies) || 1)} · ${esc((() => {
+            <small>${esc(kindLabel(job.kind))} · ${(Number(job.copies) || 1)} cópia(s) · ${esc((() => {
+              const tpl = resolveJobTemplate(job);
+              const size = sizeForTemplate(tpl);
+              if (size.pack === PACK_A4_LAND_2) return `${size.widthMm}×${size.heightMm} mm · até 2/A4 deitada`;
               const p = job.fields?.agendaPaper || job.tpl?.paper || state.print.paper || 'A4';
-              if (p === 'custom' && job.tpl?.widthMm && job.tpl?.heightMm) return `${job.tpl.widthMm}×${job.tpl.heightMm} mm`;
+              if (p === 'custom' || tpl?.kind === 'ficha' || tpl?.kind === 'label') {
+                return `${size.widthMm}×${size.heightMm} mm`;
+              }
               return `papel ${p}`;
             })())}</small>
           </div>
@@ -1366,36 +1629,85 @@
       </div>`;
   }
 
+  function settingsSizeRowsHtml(preset) {
+    const targets = BUILTIN.filter((t) => t.kind === 'ficha' || t.kind === 'label');
+    return targets.map((t) => {
+      const s = preset.sizes?.[t.id] || DEFAULT_SIZE_MAP[t.id] || {
+        widthMm: t.widthMm || 70,
+        heightMm: t.heightMm || 30,
+        marginMm: 5,
+        pack: t.pack || 'none'
+      };
+      return `<div class="ds-size-row" data-size-id="${esc(t.id)}">
+        <div class="ds-size-row-title"><strong>${esc(t.name)}</strong><small>${esc(t.id)}</small></div>
+        <div class="ds-form-grid">
+          <div class="ds-field"><label>Largura (mm)</label>
+            <input name="size_${esc(t.id)}_w" type="number" min="15" max="320" step="0.1" value="${esc(s.widthMm)}"></div>
+          <div class="ds-field"><label>Altura (mm)</label>
+            <input name="size_${esc(t.id)}_h" type="number" min="10" max="450" step="0.1" value="${esc(s.heightMm)}"></div>
+          <div class="ds-field"><label>Margem (mm)</label>
+            <input name="size_${esc(t.id)}_m" type="number" min="0" max="30" step="0.5" value="${esc(s.marginMm)}"></div>
+          <div class="ds-field"><label>Empacotamento</label>
+            <select name="size_${esc(t.id)}_pack">
+              <option value="none" ${s.pack !== PACK_A4_LAND_2 ? 'selected' : ''}>1 por folha (tamanho da arte)</option>
+              <option value="${PACK_A4_LAND_2}" ${s.pack === PACK_A4_LAND_2 ? 'selected' : ''}>Até 2 por A4 deitada</option>
+            </select></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
   function settingsScreen() {
+    const store = loadStore();
     const p = state.print;
-    const org = esc(loadStore().orgName || '');
+    const preset = activePreset();
+    const org = esc(store.orgName || preset.orgName || '');
     return `
       <div class="ds-screen-head">
         <div class="ds-kicker">Configurações</div>
-        <h1>Papel e impressão</h1>
-        <p>Essas preferências ficam salvas neste computador.</p>
+        <h1>Predefinições, tamanhos e impressão</h1>
+        <p>Salve a marca Allan Roter (ou outra clínica) com larguras, alturas e margens. A prévia e a impressão usam a predefinição ativa.</p>
       </div>
       <form class="ds-panel" id="ds-settings-form">
-        <h2>Identificação</h2>
+        <h2>Predefinição ativa</h2>
         <div class="ds-form-grid">
-          <div class="ds-field full"><label for="ds-org-name">Nome da clínica / empresa</label>
-            <input id="ds-org-name" name="orgName" maxlength="80" value="${org}" placeholder="Ex.: Clínica Exemplo"></div>
+          <div class="ds-field"><label for="ds-preset-pick">Escolher predefinição</label>
+            <select id="ds-preset-pick" name="activePresetId">
+              ${store.presets.map((pr) => `<option value="${esc(pr.id)}" ${pr.id === store.activePresetId ? 'selected' : ''}>${esc(pr.name)}</option>`).join('')}
+            </select></div>
+          <div class="ds-field"><label for="ds-preset-name">Nome da predefinição</label>
+            <input id="ds-preset-name" name="presetName" maxlength="60" value="${esc(preset.name)}" placeholder="Ex.: Allan Roter"></div>
         </div>
+
+        <h2 style="margin-top:22px">Marca / clínica</h2>
+        <div class="ds-form-grid">
+          <div class="ds-field full"><label for="ds-org-name">Nome exibido (clínica / dentista)</label>
+            <input id="ds-org-name" name="orgName" maxlength="80" value="${org}" placeholder="Ex.: Dr. Allan Roter"></div>
+          <div class="ds-field full"><label for="ds-brand-doctor">Texto da marca (logo / artes)</label>
+            <input id="ds-brand-doctor" name="brandDoctor" maxlength="80" value="${esc(preset.brandDoctor)}" placeholder="Dr. Allan Roter"></div>
+          <div class="ds-field full"><label for="ds-brand-tagline">Tagline</label>
+            <input id="ds-brand-tagline" name="brandTagline" maxlength="120" value="${esc(preset.brandTagline)}" placeholder="ODONTOLOGIA ESTÉTICA E FUNCIONAL"></div>
+        </div>
+
+        <h2 style="margin-top:22px">Tamanhos das fichas e etiquetas</h2>
+        <p class="lead">Ficha ORTO padrão: <strong>260 × 90 mm</strong> (26 × 9 cm). Com empacotamento “2 por A4 deitada”, o lote coloca uma sob a outra; sozinha, ocupa a folha sozinha.</p>
+        <div class="ds-size-list">${settingsSizeRowsHtml(preset)}</div>
+
         <h2 style="margin-top:22px">Papel padrão (capas)</h2>
-        <p class="lead">As etiquetas usam o tamanho do próprio modelo. Capas seguem o papel abaixo, salvo se o modelo pedir outro.</p>
+        <p class="lead">Capas seguem o papel abaixo. Fichas/etiquetas usam os tamanhos da tabela.</p>
         <div class="ds-paper-cards" role="radiogroup" aria-label="Papel">
           ${PAPER_OPTIONS.map((opt) => `<button type="button" class="ds-paper-card ${p.paper === opt.id ? 'is-selected' : ''}" data-ds="set-paper" data-paper="${esc(opt.id)}" aria-pressed="${p.paper === opt.id}">
             <strong>${esc(opt.label)}</strong><span>${esc(opt.hint)}</span>
           </button>`).join('')}
         </div>
         <div class="ds-form-grid" style="margin-top:16px">
-          <div class="ds-field"><label for="ds-custom-w">Largura personalizada (mm)</label>
+          <div class="ds-field"><label for="ds-custom-w">Largura fallback (mm)</label>
             <input id="ds-custom-w" name="customW" type="number" min="15" max="320" step="0.1" value="${esc(p.customW)}"></div>
-          <div class="ds-field"><label for="ds-custom-h">Altura personalizada (mm)</label>
+          <div class="ds-field"><label for="ds-custom-h">Altura fallback (mm)</label>
             <input id="ds-custom-h" name="customH" type="number" min="10" max="450" step="0.1" value="${esc(p.customH)}"></div>
           <div class="ds-field"><label for="ds-set-copies">Cópias padrão</label>
             <input id="ds-set-copies" name="copies" type="number" min="1" max="20" value="${esc(p.copies)}"></div>
-          <div class="ds-field"><label for="ds-set-margin">Margem (mm)</label>
+          <div class="ds-field"><label for="ds-set-margin">Margem geral (mm)</label>
             <input id="ds-set-margin" name="marginMm" type="number" min="0" max="30" step="0.5" value="${esc(p.marginMm)}"></div>
           <div class="ds-field"><label for="ds-printer-hint">Tipo de impressora</label>
             <select id="ds-printer-hint" name="printerHint">
@@ -1408,9 +1720,10 @@
               <option value="0" ${p.showClinic === false ? 'selected' : ''}>Não</option>
             </select></div>
         </div>
-        <div class="ds-help" style="margin-top:16px"><strong>Na hora de imprimir:</strong> no diálogo do navegador, desligue “Cabeçalhos e rodapés”, use escala 100% e o mesmo tamanho de papel configurado aqui.</div>
+        <div class="ds-help" style="margin-top:16px"><strong>Na hora de imprimir:</strong> no diálogo do navegador, desligue “Cabeçalhos e rodapés”, use escala 100% e papel A4 paisagem para fichas ORTO empacotadas.</div>
         <div class="ds-actions">
-          <button type="submit" class="ds-btn primary">Salvar configurações</button>
+          <button type="submit" class="ds-btn primary" name="intent" value="save">Salvar predefinição</button>
+          <button type="submit" class="ds-btn soft" name="intent" value="save-as" id="ds-save-as-btn">Salvar como nova</button>
           <button type="button" class="ds-btn" data-ds="goto" data-screen="home">← Voltar</button>
         </div>
       </form>`;
@@ -1588,30 +1901,8 @@
   }
 
   function buildJobPrintHtml(job, margin) {
-    const tpl = resolveJobTemplate(job);
-    if (!tpl) return { html: '', error: 'Modelo da fila não encontrado.' };
-    const fields = job.fields || {};
-    const copies = Math.max(1, Number(job.copies) || 1);
-    if (tpl.layout === 'ar-agenda' && fields.agendaPaper) {
-      // keep job paper for size
-    }
-    const [w, h] = paperSize(tpl, { ...state.print, paper: fields.agendaPaper || tpl.paper || state.print.paper }, fields);
-    let html = '';
-    if (tpl.layout === 'ar-agenda') {
-      const spec = buildAgendaPageSpecs(fields, tpl);
-      if (spec.error || !spec.pages.length) return { html: '', error: spec.error || 'Agenda sem páginas.' };
-      for (let c = 0; c < copies; c += 1) {
-        html += spec.pages.map((page) => {
-          const pageVals = agendaValuesForPage(fields, page);
-          return `<div class="ds-print-page" style="width:${w}mm;height:${h}mm;padding:${margin}mm;box-sizing:border-box;overflow:hidden">${renderArtHtml(tpl, pageVals)}</div>`;
-        }).join('');
-      }
-    } else {
-      html = Array.from({ length: copies }, () =>
-        `<div class="ds-print-page" style="width:${w}mm;height:${h}mm;padding:${margin}mm;box-sizing:border-box;overflow:hidden">${renderArtHtml(tpl, fields)}</div>`
-      ).join('');
-    }
-    return { html, error: '', w, h };
+    const bundle = buildPrintBundle([job], margin);
+    return { html: bundle.html, error: bundle.error, w: bundle.w, h: bundle.h, sheetCount: bundle.sheetCount };
   }
 
   function openPrintHtml(pageHtml, pageSizeMm, toastMsg) {
@@ -1659,12 +1950,15 @@
       fields: { ...state.fields },
       copies
     };
-    const built = buildJobPrintHtml(job, margin);
+    const built = buildPrintBundle([job], margin);
     if (built.error || !built.html) {
       toast(built.error || 'Nada para imprimir.');
       return;
     }
-    openPrintHtml(built.html, [built.w, built.h]);
+    const packNote = canPackFicha(tpl)
+      ? (copies > 1 ? ` · ${built.sheetCount} folha(s) A4 deitada (2 por folha)` : ' · 1 folha A4 deitada')
+      : '';
+    openPrintHtml(built.html, [built.w, built.h], `Abrindo a impressão${packNote}…`);
   }
 
   function enqueueCurrent() {
@@ -1707,18 +2001,12 @@
       return;
     }
     const margin = Math.max(0, Math.min(30, Number(state.print.marginMm || 0)));
-    let html = '';
-    let size = null;
-    for (const job of list) {
-      const built = buildJobPrintHtml(job, margin);
-      if (built.error || !built.html) {
-        toast(built.error || 'Item da fila inválido.');
-        return;
-      }
-      html += built.html;
-      if (!size) size = [built.w, built.h];
+    const built = buildPrintBundle(list, margin);
+    if (built.error || !built.html) {
+      toast(built.error || 'Item da fila inválido.');
+      return;
     }
-    openPrintHtml(html, size, `Imprimindo lote: ${list.length} item(ns)…`);
+    openPrintHtml(built.html, [built.w, built.h], `Imprimindo lote: ${list.length} item(ns) · ${built.sheetCount} folha(s)…`);
     if (clearAfter) {
       saveQueue([]);
       setTimeout(() => { if (state.screen === 'queue') render(); }, 800);
@@ -1764,6 +2052,17 @@
   function onInput(e) {
     const el = e.target;
     if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) return;
+    if (el.id === 'ds-preview-preset' || (el.dataset.ds === 'use-preset' && el instanceof HTMLSelectElement)) {
+      if (setActivePreset(el.value)) {
+        toast(`Predefinição “${activePreset().name}” ativa — tamanhos atualizados.`);
+        render();
+      }
+      return;
+    }
+    if (el.id === 'ds-preset-pick' && el.closest('#ds-settings-form')) {
+      if (setActivePreset(el.value)) render();
+      return;
+    }
     if (!el.closest('#ds-fill-form')) return;
     const fmt = el.dataset.format || el.name;
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
@@ -1832,6 +2131,15 @@
     if (action === 'set-paper') {
       state.print.paper = btn.dataset.paper || 'A4';
       render();
+      return;
+    }
+    if (action === 'use-preset') {
+      // handled on change via select; keep for button fallbacks
+      const id = btn.value || btn.dataset.id;
+      if (id && setActivePreset(id)) {
+        toast(`Predefinição “${activePreset().name}” ativa.`);
+        render();
+      }
       return;
     }
     if (action === 'print') {
@@ -1911,7 +2219,20 @@
     if (form.id === 'ds-settings-form') {
       e.preventDefault();
       const data = collectForm(form);
-      const next = {
+      const submitter = e.submitter;
+      if (submitter && submitter.name) data[submitter.name] = submitter.value;
+      const store = loadStore();
+      const intent = data.intent === 'save-as' ? 'save-as' : 'save';
+      const sizes = {};
+      BUILTIN.filter((t) => t.kind === 'ficha' || t.kind === 'label').forEach((t) => {
+        sizes[t.id] = {
+          widthMm: Number(data[`size_${t.id}_w`]) || t.widthMm || 70,
+          heightMm: Number(data[`size_${t.id}_h`]) || t.heightMm || 30,
+          marginMm: Math.max(0, Math.min(30, Number(data[`size_${t.id}_m`]) || 5)),
+          pack: data[`size_${t.id}_pack`] === PACK_A4_LAND_2 ? PACK_A4_LAND_2 : 'none'
+        };
+      });
+      const printNext = {
         ...state.print,
         customW: Number(data.customW) || 70,
         customH: Number(data.customH) || 30,
@@ -1921,8 +2242,43 @@
         showClinic: data.showClinic !== '0',
         paper: state.print.paper || 'A4'
       };
-      saveStore({ print: next, orgName: data.orgName || '' });
-      toast('Configurações salvas neste computador.');
+      let presets = store.presets.slice();
+      let activeId = store.activePresetId;
+      if (intent === 'save-as') {
+        const neu = normalizePreset({
+          id: 'preset-' + Date.now().toString(36),
+          name: String(data.presetName || 'Nova predefinição').trim() || 'Nova predefinição',
+          orgName: data.orgName || '',
+          brandDoctor: data.brandDoctor || BRAND.doctor,
+          brandTagline: data.brandTagline || BRAND.tagline,
+          sizes,
+          print: printNext
+        });
+        presets.push(neu);
+        activeId = neu.id;
+      } else {
+        const idx = presets.findIndex((p) => p.id === (data.activePresetId || store.activePresetId));
+        const target = idx >= 0 ? presets[idx] : presets[0];
+        const updated = normalizePreset({
+          ...target,
+          name: String(data.presetName || target.name).trim() || target.name,
+          orgName: data.orgName || '',
+          brandDoctor: data.brandDoctor || BRAND.doctor,
+          brandTagline: data.brandTagline || BRAND.tagline,
+          sizes: { ...target.sizes, ...sizes },
+          print: printNext
+        });
+        if (idx >= 0) presets[idx] = updated;
+        else presets = [updated];
+        activeId = updated.id;
+      }
+      saveStore({
+        presets,
+        activePresetId: activeId,
+        orgName: data.orgName || '',
+        print: printNext
+      });
+      toast(intent === 'save-as' ? 'Nova predefinição salva e ativada.' : 'Predefinição salva. Prévia e impressão já usam esses tamanhos.');
       state.screen = 'home';
       render();
       return;
@@ -1973,6 +2329,7 @@
   function boot() {
     const store = loadStore();
     state.print = { ...DEFAULT_PRINT, ...store.print };
+    state.activePresetId = store.activePresetId;
     state.screen = 'home';
     const root = document.getElementById('doc-studio-root');
     if (!root) return;
