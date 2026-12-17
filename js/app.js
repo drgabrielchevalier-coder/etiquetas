@@ -82,7 +82,7 @@
     { key: 'notes', label: 'OBS', full: true, placeholder: 'Observação (opcional)', format: 'text' }
   ];
 
-  const AGENDA_FIELDS = [
+  const AGENDA_FIELDS_BASE = [
     { key: 'dateFrom', label: 'De (data inicial) *', type: 'date', required: true },
     { key: 'dateTo', label: 'Até (data final) *', type: 'date', required: true },
     {
@@ -99,9 +99,9 @@
       required: true,
       full: true,
       options: [
-        { value: 'manha', label: 'Só manhã (08:00–13:00 · 30 min)' },
-        { value: 'tarde', label: 'Só tarde (13:30–18:00 · 30 min)' },
-        { value: 'ambos', label: 'Manhã e tarde (2 folhas por dia · 30 min)' }
+        { value: 'manha', label: 'Só manhã' },
+        { value: 'tarde', label: 'Só tarde' },
+        { value: 'ambos', label: 'Manhã e tarde (2 folhas por dia)' }
       ]
     },
     {
@@ -114,6 +114,49 @@
     },
     { key: 'dentist', label: 'Dentista responsável', placeholder: 'Ex.: Nome do dentista', full: true }
   ];
+
+  /** CLÍNICO / CIRURGIA: pacientes por horário + início (ORTO é fixa). */
+  const AGENDA_FIELDS_CLINICO = [
+    ...AGENDA_FIELDS_BASE.slice(0, 4),
+    {
+      key: 'patientsPerSlot',
+      label: 'Pacientes por horário *',
+      type: 'select',
+      required: true,
+      full: true,
+      options: [
+        { value: '1', label: '1 paciente por horário (ex.: 09:00, 09:30, 10:00…)' },
+        { value: '2', label: '2 pacientes por horário (duas linhas em cada horário)' }
+      ]
+    },
+    {
+      key: 'startTimeManha',
+      label: 'Início do atendimento — manhã *',
+      type: 'time',
+      required: true,
+      hint: 'Gera horários de 30 em 30 min até 13:00'
+    },
+    {
+      key: 'startTimeTarde',
+      label: 'Início do atendimento — tarde *',
+      type: 'time',
+      required: true,
+      hint: 'Gera horários de 30 em 30 min até 18:00'
+    },
+    ...AGENDA_FIELDS_BASE.slice(4)
+  ];
+
+  const AGENDA_FIELDS_ORTO = AGENDA_FIELDS_BASE.map((f) => {
+    if (f.key !== 'period') return f;
+    return {
+      ...f,
+      options: [
+        { value: 'manha', label: 'Só manhã (08:00–14:20 · 10 min · fixo)' },
+        { value: 'tarde', label: 'Só tarde (14:30–18:50 · 10 min · fixo)' },
+        { value: 'ambos', label: 'Manhã e tarde (2 folhas · 10 min · fixo)' }
+      ]
+    };
+  });
 
   function coverFields(defaultTitle, defaultYear) {
     return [
@@ -155,34 +198,34 @@
       id: 'agenda-clinico',
       kind: 'agenda',
       name: 'Agenda diária — CLÍNICO',
-      blurb: 'Horários de 30 em 30 min — paciente, procedimento, telefone e confirmação.',
+      blurb: '30 em 30 min — escolha 1 ou 2 pacientes por horário e o início do atendimento.',
       paper: 'A4',
       layout: 'ar-agenda',
       category: 'CLÍNICO',
       featured: true,
-      fields: AGENDA_FIELDS
+      fields: AGENDA_FIELDS_CLINICO
     },
     {
       id: 'agenda-orto',
       kind: 'agenda',
       name: 'Agenda diária — ORTODONTIA',
-      blurb: 'Folhas de ortodontia: horários de 10 em 10 min (SEG–SÁB).',
+      blurb: 'Grade fixa: horários de 10 em 10 min (SEG–SÁB). Não altera intervalo nem pacientes/horário.',
       paper: 'A4',
       layout: 'ar-agenda',
       category: 'ORTODONTIA',
       schedule: 'orto',
       featured: true,
-      fields: AGENDA_FIELDS
+      fields: AGENDA_FIELDS_ORTO
     },
     {
       id: 'agenda-cirurgia',
       kind: 'agenda',
       name: 'Agenda diária — CIRURGIA',
-      blurb: 'Horários de 30 em 30 min — mesmos campos da agenda clínica.',
+      blurb: '30 em 30 min — escolha 1 ou 2 pacientes por horário e o início do atendimento.',
       paper: 'A4',
       layout: 'ar-agenda',
       category: 'CIRURGIA',
-      fields: AGENDA_FIELDS
+      fields: AGENDA_FIELDS_CLINICO
     },
     {
       id: 'cover-ficha-clinico',
@@ -239,44 +282,47 @@
       id: 'label-envelope',
       kind: 'label',
       name: 'Etiqueta de envelope',
-      blurb: 'Como a da pasta: número, nome, telefone, CPF e OBS — já formatados.',
+      blurb: 'Layout Allan Roter com ângulo da marca — número, nome, telefone, CPF e OBS.',
       paper: 'custom',
-      widthMm: 100,
+      widthMm: 120,
       heightMm: 70,
-      layout: 'form-card',
+      layout: 'ar-ficha',
+      category: 'ENVELOPE',
       featured: true,
       fields: ENVELOPE_FIELDS
     },
     {
       id: 'label-envelope-classic',
       kind: 'label',
-      name: 'Etiqueta envelope (linhas)',
-      blurb: 'Estilo clássico com linhas, mais limpo que o adesivo manuscrito.',
+      name: 'Etiqueta envelope (compacta)',
+      blurb: 'Mesmo layout com ângulo, em formato um pouco menor.',
       paper: 'custom',
       widthMm: 100,
       heightMm: 60,
-      layout: 'form-lines',
+      layout: 'ar-ficha',
+      category: 'ENVELOPE',
       fields: ENVELOPE_FIELDS
     },
     {
       id: 'label-envelope-badge',
       kind: 'label',
-      name: 'Etiqueta envelope (destaque)',
-      blurb: 'Número em destaque e nome em caixa alta.',
+      name: 'Etiqueta envelope (pasta)',
+      blurb: 'Layout padrão com ângulo — ideal para pasta/envelope.',
       paper: 'custom',
-      widthMm: 105,
+      widthMm: 120,
       heightMm: 70,
-      layout: 'form-badge',
+      layout: 'ar-ficha',
+      category: 'PASTA',
       fields: ENVELOPE_FIELDS
     },
     {
       id: 'cover-envelope-id',
       kind: 'cover',
       name: 'Capa de envelope identificado',
-      blurb: 'Mesmos dados da etiqueta, em folha A5 para a frente do envelope.',
+      blurb: 'Mesmos dados da etiqueta, em folha A5 com marca Allan Roter.',
       paper: 'A5',
-      theme: 'teal',
-      layout: 'form-card',
+      layout: 'ar-ficha',
+      category: 'ENVELOPE',
       fields: ENVELOPE_FIELDS
     },
     {
@@ -333,11 +379,11 @@
       id: 'label-folder',
       kind: 'label',
       name: 'Etiqueta de pasta (curta)',
-      blurb: 'Cola na lombada ou capa da pasta.',
+      blurb: 'Layout Allan Roter curto — cola na capa da pasta.',
       paper: 'custom',
-      widthMm: 70,
-      heightMm: 30,
-      layout: 'standard',
+      widthMm: 90,
+      heightMm: 40,
+      layout: 'ar-label-short',
       fields: [
         { key: 'patientName', label: 'Nome *', required: true, format: 'name' },
         { key: 'folderCode', label: 'Número da pasta' },
@@ -348,11 +394,11 @@
       id: 'label-spine',
       kind: 'label',
       name: 'Etiqueta de lombada',
-      blurb: 'Texto na vertical para lateral da pasta.',
+      blurb: 'Lombada vertical com ângulo e marca Allan Roter.',
       paper: 'custom',
       widthMm: 25,
       heightMm: 100,
-      layout: 'spine',
+      layout: 'ar-spine',
       fields: [
         { key: 'patientName', label: 'Nome *', required: true, format: 'name' },
         { key: 'folderCode', label: 'Número' }
@@ -361,19 +407,91 @@
     {
       id: 'label-thermal',
       kind: 'label',
-      name: 'Etiqueta térmica simples',
-      blurb: 'Bobina ou adesivo 80 × 50 mm.',
+      name: 'Etiqueta térmica',
+      blurb: 'Bobina 80 × 50 mm no visual da marca.',
       paper: 'custom',
       widthMm: 80,
       heightMm: 50,
-      layout: 'compact',
+      layout: 'ar-label-short',
       fields: [
         { key: 'patientName', label: 'Nome *', required: true, format: 'name' },
         { key: 'code', label: 'Código' },
         { key: 'workType', label: 'Trabalho' },
         { key: 'dueDate', label: 'Prazo', type: 'date' }
       ]
-    }
+    },
+
+    /* ——— Documentos clínicos (placeholders até upload dos modelos finais) ——— */
+    ...([
+      ['doc-tcle', 'Termo de consentimento livre e esclarecido', 'Consentimento geral para procedimentos.', 'Declaro ter sido informado(a) sobre o diagnóstico, as alternativas, os riscos e os benefícios do tratamento proposto, podendo esclarecer dúvidas a qualquer momento.'],
+      ['doc-tcle-orto', 'Termo — Ortodontia', 'Consentimento específico para tratamento ortodôntico.', 'Declaro estar ciente da duração estimada, da necessidade de cooperação, dos riscos (reabsorção, recidiva, desconforto) e do uso de contenção após a remoção do aparelho.'],
+      ['doc-tcle-cirurgia', 'Termo — Cirurgia', 'Consentimento para procedimento cirúrgico.', 'Declaro estar ciente dos riscos cirúrgicos (sangramento, infecção, edema, parestesia), dos cuidados pós-operatórios e da necessidade de retorno.'],
+      ['doc-tcle-estetica', 'Termo — Estética', 'Consentimento para procedimentos estéticos.', 'Declaro ter sido informado(a) sobre expectativas estéticas, limitações do resultado, possíveis retoques e cuidados de manutenção.'],
+      ['doc-anamnese', 'Anamnese / ficha de saúde', 'Questionário de saúde do paciente.', 'Responda com sinceridade. Informe alergias, medicamentos em uso, doenças sistêmicas e histórico odontológico relevante.'],
+      ['doc-solicitacao-exame', 'Solicitação de exame', 'Pedido de exame radiográfico ou laboratorial.', 'Solicito a realização do(s) exame(s) abaixo para avaliação diagnóstica e planejamento do tratamento.'],
+      ['doc-encaminhamento', 'Encaminhamento', 'Encaminhamento a especialista ou serviço.', 'Encaminho o(a) paciente para avaliação/acompanhamento conforme indicação clínica abaixo.'],
+      ['doc-atestado', 'Atestado odontológico', 'Atestado de atendimento ou afastamento.', 'Atesto, para os devidos fins, que o(a) paciente esteve sob cuidados odontológicos nesta data.'],
+      ['doc-declaracao', 'Declaração de comparecimento', 'Comprovante de presença na clínica.', 'Declaro que o(a) paciente compareceu a esta clínica odontológica no horário e data indicados.'],
+      ['doc-receita-simples', 'Receituário simples', 'Prescrição medicamentosa comum.', 'Uso contínuo conforme posologia. Em caso de reação adversa, interrompa e entre em contato com a clínica.'],
+      ['doc-receita-controlado', 'Receituário controlado', 'Prescrição de medicamento controlado (modelo clínico).', 'Receituário destinado a medicamento sujeito a controle especial. Preencha conforme normas vigentes e retenha a via exigida.'],
+      ['doc-pos-op', 'Orientações pós-operatórias', 'Cuidados após cirurgia ou procedimento.', 'Repouso relativo, compressas frias nas primeiras horas, dieta pastosa/fria, higiene suave e uso da medicação prescrita. Retorne se houver sangramento intenso, febre ou dor intensa.'],
+      ['doc-higiene', 'Orientações de higiene', 'Higiene bucal e cuidados diários.', 'Escove após as refeições com escova macia, use fio dental diariamente e siga as orientações específicas do seu tratamento.'],
+      ['doc-contencao-orto', 'Aviso de contenção — Ortodontia', 'Orientação sobre contenção ortodôntica.', 'A contenção é obrigatória para manter o resultado. Uso conforme prescrito. Perda ou quebra deve ser comunicada imediatamente.'],
+      ['doc-plano-tratamento', 'Plano de tratamento', 'Resumo do plano proposto ao paciente.', 'Este documento resume etapas, prazos estimados e procedimentos planejados. Valores constam em orçamento à parte, quando aplicável.'],
+      ['doc-orcamento', 'Folha de orçamento', 'Orçamento detalhado do tratamento.', 'Valores sujeitos a alteração após reavaliação clínica. Validade conforme indicado abaixo.'],
+      ['doc-limpeza', 'Controle de limpeza e esterilização', 'Registro de limpeza / esterilização.', 'Registro de ciclo de limpeza, desinfecção e/ou esterilização de instrumentais e áreas, com responsável e horário.'],
+      ['doc-checklist', 'Checklist clínico', 'Checklist de box / sala / procedimento.', 'Conferir itens antes e após o atendimento. Marque o que foi realizado e assine.'],
+      ['doc-comprovante', 'Comprovante de pagamento', 'Recibo de valores recebidos.', 'Recebemos do(a) paciente o valor abaixo referente aos serviços odontológicos descritos.']
+    ].map(([id, name, blurb, intro], i) => {
+      const commonHead = [
+        { key: 'docDate', label: 'Data *', type: 'date', required: true }
+      ];
+      let fields;
+      if (id === 'doc-limpeza') {
+        fields = [
+          ...commonHead,
+          { key: 'cycleType', label: 'Tipo de ciclo *', required: true, full: true, placeholder: 'Ex.: Autoclave · desinfecção de superfície · limpeza de box' },
+          { key: 'areaOrLoad', label: 'Área / carga', full: true, placeholder: 'Ex.: Box 2 · instrumental cirúrgico · sala de esterilização' },
+          { key: 'startTime', label: 'Horário início', type: 'time' },
+          { key: 'endTime', label: 'Horário fim', type: 'time' },
+          { key: 'responsible', label: 'Responsável *', required: true, full: true, placeholder: 'Nome de quem executou / conferiu' },
+          { key: 'equipment', label: 'Equipamento / lote', full: true, placeholder: 'Ex.: Autoclave 01 · lote / ciclo nº' },
+          { key: 'body', label: 'Observações', type: 'textarea', full: true, placeholder: 'Anotações do ciclo (opcional)' }
+        ];
+      } else if (id === 'doc-checklist') {
+        fields = [
+          ...commonHead,
+          { key: 'roomOrBox', label: 'Box / sala *', required: true, full: true, placeholder: 'Ex.: Box 1 · sala cirúrgica' },
+          { key: 'dentist', label: 'Profissional', full: true, placeholder: 'Ex.: Dr. Allan Roter' },
+          { key: 'patientName', label: 'Paciente (se aplicável)', format: 'name', full: true },
+          { key: 'checkBefore', label: 'Itens — antes do atendimento', type: 'textarea', full: true, required: true, placeholder: 'Ex.: barreira / sugador / kit / RX / consentimento…' },
+          { key: 'checkAfter', label: 'Itens — após o atendimento', type: 'textarea', full: true, required: true, placeholder: 'Ex.: descarte / limpeza / reposição / anotações…' },
+          { key: 'body', label: 'Pendências / notas', type: 'textarea', full: true, placeholder: 'Opcional' }
+        ];
+      } else {
+        fields = [
+          { key: 'patientName', label: 'Paciente *', required: true, format: 'name', full: true },
+          { key: 'cpf', label: 'CPF', format: 'cpf' },
+          { key: 'dentist', label: 'Dentista responsável', full: true, placeholder: 'Ex.: Dr. Allan Roter' },
+          ...commonHead,
+          { key: 'procedure', label: 'Procedimento / assunto', full: true, placeholder: 'Ex.: Extração, aparelho, clareamento…' },
+          { key: 'amount', label: 'Valor (R$) — se aplicável', placeholder: 'Ex.: 350,00' },
+          { key: 'body', label: 'Texto complementar', type: 'textarea', full: true, placeholder: 'Complemente o modelo padrão (opcional)' }
+        ];
+      }
+      return {
+        id,
+        kind: 'doc',
+        name,
+        blurb,
+        paper: 'A4',
+        layout: 'ar-doc',
+        featured: i < 6,
+        docIntro: intro,
+        docVariant: id === 'doc-limpeza' ? 'limpeza' : (id === 'doc-checklist' ? 'checklist' : 'standard'),
+        fields
+      };
+    }))
   ];
 
   const DEFAULT_PRINT = {
@@ -583,7 +701,9 @@
     if (fmt === 'phone' || key === 'phone') return formatPhoneBr(raw);
     if (fmt === 'cpf' || key === 'cpf') return formatCpf(raw);
     if (fmt === 'name' || key === 'patientName') return formatNameUpper(raw);
-    if (key === 'birthDate' || key === 'openDate' || key === 'dueDate') return formatDateBr(raw) || String(raw || '').trim();
+    if (key === 'birthDate' || key === 'openDate' || key === 'dueDate' || key === 'docDate') {
+      return formatDateBr(raw) || String(raw || '').trim();
+    }
     return String(raw || '').trim();
   }
 
@@ -711,11 +831,15 @@
     return ['manha'];
   }
 
-  function periodSheetLabel(period, schedule) {
+  function periodSheetLabel(period, schedule, values) {
     if (schedule === 'orto') {
       return period === 'tarde' ? 'Tarde (14:30–18:50)' : 'Manhã (08:00–14:20)';
     }
-    return period === 'tarde' ? 'Tarde' : 'Manhã';
+    const slots = agendaSlots(period, schedule, values || {});
+    if (!slots.length) return period === 'tarde' ? 'Tarde' : 'Manhã';
+    return period === 'tarde'
+      ? `Tarde (${slots[0]}–${slots[slots.length - 1]})`
+      : `Manhã (${slots[0]}–${slots[slots.length - 1]})`;
   }
 
   function buildAgendaPageSpecs(values, tpl) {
@@ -737,7 +861,7 @@
           dentist: values.dentist || '',
           agendaPaper: values.agendaPaper || 'A4',
           schedule,
-          label: `${day.label} · ${periodSheetLabel(period, schedule)}`
+          label: `${day.label} · ${periodSheetLabel(period, schedule, values)}`
         });
       });
     });
@@ -991,6 +1115,7 @@
     const slots = [];
     let m = startH * 60 + startM;
     const end = endH * 60 + endM;
+    if (m > end) return slots;
     while (m <= end) {
       const hh = String(Math.floor(m / 60)).padStart(2, '0');
       const mm = String(m % 60).padStart(2, '0');
@@ -1000,15 +1125,34 @@
     return slots;
   }
 
-  function agendaSlots(period, schedule) {
+  function parseHm(raw, fallbackH, fallbackM) {
+    const m = String(raw || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return [fallbackH, fallbackM];
+    const h = Math.max(0, Math.min(23, Number(m[1])));
+    const min = Math.max(0, Math.min(59, Number(m[2])));
+    return [h, min];
+  }
+
+  function agendaSlots(period, schedule, values) {
     if (schedule === 'orto') {
-      // Folhas de referência ORTO: 1ª 08:00–14:20 · 2ª 14:30–18:50 (10 em 10 min)
+      // ORTO fixa: 1ª 08:00–14:20 · 2ª 14:30–18:50 (10 em 10 min)
       if (period === 'tarde') return buildTimeSlots(14, 30, 18, 50, 10);
       return buildTimeSlots(8, 0, 14, 20, 10);
     }
-    // CLÍNICO / CIRURGIA: meia em meia hora (uma linha por horário)
-    if (period === 'tarde') return buildTimeSlots(13, 30, 18, 0, 30);
-    return buildTimeSlots(8, 0, 13, 0, 30);
+    // CLÍNICO / CIRURGIA: 30 em 30 min a partir do início informado
+    const vals = values || {};
+    if (period === 'tarde') {
+      const [sh, sm] = parseHm(vals.startTimeTarde, 13, 30);
+      return buildTimeSlots(sh, sm, 18, 0, 30);
+    }
+    const [sh, sm] = parseHm(vals.startTimeManha, 8, 0);
+    return buildTimeSlots(sh, sm, 13, 0, 30);
+  }
+
+  function patientsPerSlotCount(schedule, values) {
+    if (schedule === 'orto') return 1;
+    const n = Number(values?.patientsPerSlot);
+    return n === 2 ? 2 : 1;
   }
 
   function weekdayOptions(schedule) {
@@ -1056,13 +1200,14 @@
     const schedule = tpl.schedule || 'clinico';
     const isOrto = schedule === 'orto';
     const period = byKey.period === 'tarde' ? 'tarde' : 'manha';
-    const slots = agendaSlots(period, schedule);
+    const slots = agendaSlots(period, schedule, byKey);
+    const perSlot = patientsPerSlotCount(schedule, byKey);
     const day = String(byKey.weekday || '').toUpperCase();
     const cat = esc(tpl.category || 'CLÍNICO');
     const dateShow = byKey.agendaDate || '';
     const days = weekdayOptions(schedule).map((d) => `<label class="ar-day ${day === d ? 'is-on' : ''}"><span class="ar-day-box">${day === d ? '✓' : ''}</span>${d}</label>`).join('');
-    // 1 linha por horário: clínico/cirúrgico 30 min · ORTO 10 min (agendaSlots)
-    const rows = slots.map((t) => `<tr>
+    // ORTO: 1 linha fixa · CLÍNICO/CIRURGIA: 1 ou 2 pacientes por horário
+    const rows = slots.map((t) => Array.from({ length: perSlot }, () => `<tr>
         <td class="ar-td-time">${esc(t)}</td>
         <td class="ar-td-fill"></td>
         <td class="ar-td-fill"></td>
@@ -1070,7 +1215,7 @@
         <td class="ar-td-confirm">
           <span class="ar-c green"></span><span class="ar-c red"></span><span class="ar-c blue"></span><span class="ar-c orange"></span>
         </td>
-      </tr>`).join('');
+      </tr>`).join('')).join('');
     const showNotes = isOrto ? period === 'tarde' : period === 'manha';
     const titleBlock = isOrto
       ? `<h1>AGENDA DIÁRIA</h1>
@@ -1133,6 +1278,129 @@
         <div class="ar-cover-title">${esc(title)}</div>
         <div class="ar-cover-year">${esc(yearSpaced)}</div>
       </div>
+    </div>`;
+  }
+
+  function renderArLabelShort(tpl, byKey) {
+    const name = byKey.patientName || '';
+    const code = byKey.folderCode || byKey.code || '';
+    const phone = byKey.phone || '';
+    const work = byKey.workType || byKey.dentist || '';
+    const due = byKey.dueDate || '';
+    return `<div class="ar-label-short">
+      <div class="ar-label-short-main">
+        <div class="ar-label-short-kicker">${esc(tpl.name || 'ETIQUETA')}</div>
+        <strong class="ar-label-short-name ${name ? '' : 'is-blank'}">${esc(name || 'NOME DO PACIENTE')}</strong>
+        <div class="ar-label-short-meta">
+          ${code ? `<span>Nº ${esc(code)}</span>` : '<span class="is-muted">Nº ———</span>'}
+          ${phone ? `<span>${esc(phone)}</span>` : ''}
+          ${work ? `<span>${esc(work)}</span>` : ''}
+          ${due ? `<span>Prazo ${esc(due)}</span>` : ''}
+        </div>
+      </div>
+      <aside class="ar-label-short-brand">
+        ${brandLogoHtml('ficha')}
+      </aside>
+    </div>`;
+  }
+
+  function renderArSpine(tpl, byKey) {
+    const name = byKey.patientName || '';
+    const code = byKey.folderCode || byKey.code || '';
+    return `<div class="ar-spine">
+      <div class="ar-spine-brand">${brandLogoHtml('foot')}</div>
+      <div class="ar-spine-body">
+        <strong class="ar-spine-name ${name ? '' : 'is-blank'}">${esc(name || 'PACIENTE')}</strong>
+        <span class="ar-spine-code ${code ? '' : 'is-blank'}">${esc(code || 'Nº')}</span>
+      </div>
+    </div>`;
+  }
+
+  function renderArDoc(tpl, byKey) {
+    const title = tpl.name || 'Documento';
+    const intro = tpl.docIntro || '';
+    const dateShow = byKey.docDate || '';
+    const amount = byKey.amount || '';
+    const body = byKey.body || '';
+    const clinic = clinicName();
+    const variant = tpl.docVariant || 'standard';
+    let lines;
+    if (variant === 'limpeza') {
+      lines = [
+        ['Data', dateShow],
+        ['Ciclo', byKey.cycleType],
+        ['Área / carga', byKey.areaOrLoad],
+        ['Início', byKey.startTime],
+        ['Fim', byKey.endTime],
+        ['Responsável', byKey.responsible],
+        ['Equipamento / lote', byKey.equipment]
+      ].filter(([, v]) => v);
+    } else if (variant === 'checklist') {
+      lines = [
+        ['Data', dateShow],
+        ['Box / sala', byKey.roomOrBox],
+        ['Profissional', byKey.dentist],
+        ['Paciente', byKey.patientName]
+      ].filter(([, v]) => v);
+    } else {
+      lines = [
+        ['Paciente', byKey.patientName],
+        ['CPF', byKey.cpf],
+        ['Dentista', byKey.dentist],
+        ['Data', dateShow],
+        ['Assunto', byKey.procedure]
+      ].filter(([, v]) => v);
+    }
+    const showAmount = variant === 'standard' && (amount || /orcamento|comprovante|pagamento/i.test(tpl.id || ''));
+    const checklistBlocks = variant === 'checklist'
+      ? `<div class="ar-doc-checks">
+          <div class="ar-doc-check-block">
+            <h2>Antes do atendimento</h2>
+            ${byKey.checkBefore ? `<p>${esc(byKey.checkBefore)}</p>` : '<ul class="ar-doc-check-blank" aria-hidden="true"><li></li><li></li><li></li><li></li></ul>'}
+          </div>
+          <div class="ar-doc-check-block">
+            <h2>Após o atendimento</h2>
+            ${byKey.checkAfter ? `<p>${esc(byKey.checkAfter)}</p>` : '<ul class="ar-doc-check-blank" aria-hidden="true"><li></li><li></li><li></li><li></li></ul>'}
+          </div>
+        </div>`
+      : '';
+    const signLeft = variant === 'limpeza' || variant === 'checklist'
+      ? 'Conferido por'
+      : 'Assinatura do paciente / responsável';
+    const signRight = variant === 'limpeza' || variant === 'checklist'
+      ? 'Responsável / profissional'
+      : 'Assinatura do profissional';
+    return `<div class="ar-doc ${variant !== 'standard' ? `is-${variant}` : ''}">
+      <header class="ar-doc-head">
+        <div class="ar-doc-brand">${brandLogoHtml('agenda')}</div>
+        <div class="ar-doc-head-text">
+          <div class="ar-doc-clinic">${esc(clinic)}</div>
+          <div class="ar-doc-tag">Documento clínico · modelo provisório</div>
+        </div>
+      </header>
+      <h1 class="ar-doc-title">${esc(title)}</h1>
+      ${intro ? `<p class="ar-doc-intro">${esc(intro)}</p>` : ''}
+      <dl class="ar-doc-meta">
+        ${lines.map(([lab, val]) => `<div><dt>${esc(lab)}</dt><dd class="${val ? '' : 'is-blank'}">${esc(val || '')}</dd></div>`).join('')}
+        ${showAmount ? `<div><dt>Valor (R$)</dt><dd class="${amount ? '' : 'is-blank'}">${esc(amount || '')}</dd></div>` : ''}
+      </dl>
+      <section class="ar-doc-body">
+        ${checklistBlocks}
+        ${body
+          ? `<p>${esc(body)}</p>`
+          : (variant === 'checklist' ? '' : `<div class="ar-doc-lines" aria-hidden="true"></div>`)}
+      </section>
+      <footer class="ar-doc-foot">
+        <div class="ar-doc-sign">
+          <span class="ar-doc-sign-line"></span>
+          <span>${esc(signLeft)}</span>
+        </div>
+        <div class="ar-doc-sign">
+          <span class="ar-doc-sign-line"></span>
+          <span>${esc(signRight)}</span>
+        </div>
+      </footer>
+      <p class="ar-doc-note">Placeholder até o upload do modelo oficial da clínica. Pode enfileirar e imprimir normalmente.</p>
     </div>`;
   }
 
@@ -1211,6 +1479,9 @@
     if (layout === 'ar-ficha') return renderArFicha(tpl, byKey);
     if (layout === 'ar-agenda') return renderArAgenda(tpl, byKey);
     if (layout === 'ar-cover') return renderArCover(tpl, byKey);
+    if (layout === 'ar-label-short') return renderArLabelShort(tpl, byKey);
+    if (layout === 'ar-spine') return renderArSpine(tpl, byKey);
+    if (layout === 'ar-doc') return renderArDoc(tpl, byKey);
 
     if (layout === 'form-card' || layout === 'form-lines' || layout === 'form-badge') {
       const mode = layout === 'form-lines' ? 'lines' : 'card';
@@ -1273,12 +1544,13 @@
   function previewScale(tpl, values) {
     const [w, h] = paperSize(tpl, state.print, values || state.fields);
     const isFichaWide = tpl.kind === 'ficha' && w >= 200;
+    const isDoc = tpl.kind === 'doc' || tpl.layout === 'ar-doc';
     const isSmall = tpl.kind === 'label' || tpl.kind === 'ficha';
-    // Wide ORTO ficha uses full-width workspace; keep under ~1100px so it never clips
-    const maxW = isFichaWide ? 1100 : (isSmall ? 420 : 460);
-    const maxH = isFichaWide ? 380 : (isSmall ? 320 : (tpl.kind === 'agenda' ? 640 : 560));
+    // Wide ORTO ficha / documentos A4: full-width workspace; keep under ~1100px so it never clips
+    const maxW = (isFichaWide || isDoc) ? 1100 : (isSmall ? 420 : 460);
+    const maxH = isFichaWide ? 380 : (isDoc ? 720 : (isSmall ? 320 : (tpl.kind === 'agenda' ? 640 : 560)));
     const natural = 3.78;
-    const scale = Math.min(maxW / (w * natural), maxH / (h * natural), isFichaWide ? 1.05 : (isSmall ? 1.85 : 1.35));
+    const scale = Math.min(maxW / (w * natural), maxH / (h * natural), (isFichaWide || isDoc) ? 1.05 : (isSmall ? 1.85 : 1.35));
     return { w, h, scale, pxW: Math.round(w * natural * scale), pxH: Math.round(h * natural * scale) };
   }
 
@@ -1308,7 +1580,10 @@
     const periodLabel = values.period === 'tarde' ? 'só tarde' : values.period === 'ambos' ? 'manhã e tarde' : 'só manhã';
     const paper = values.agendaPaper || 'A4';
     const skipNote = spec.skipped ? ` · ${spec.skipped} dia(s) fora do atendimento` : '';
-    const slotNote = spec.schedule === 'orto' ? ' · horários de 10 em 10 min' : '';
+    const perSlot = patientsPerSlotCount(spec.schedule, values);
+    const slotNote = spec.schedule === 'orto'
+      ? ' · horários de 10 em 10 min'
+      : ` · 30 min · ${perSlot} paciente(s)/horário`;
     const daysNote = (spec.serviceDays && spec.serviceDays.length)
       ? ` · atende: ${spec.serviceDays.join(', ')}`
       : '';
@@ -1344,7 +1619,19 @@
     if (kind === 'cover') return 'Capa';
     if (kind === 'ficha') return 'Ficha';
     if (kind === 'agenda') return 'Agenda';
+    if (kind === 'doc') return 'Documento';
     return 'Etiqueta';
+  }
+
+  function visibleFields(tpl, values) {
+    const fields = tpl?.fields || [];
+    if (tpl?.layout !== 'ar-agenda' || tpl?.schedule === 'orto') return fields;
+    const period = String((values && values.period) || state.fields.period || 'ambos');
+    return fields.filter((f) => {
+      if (f.key === 'startTimeManha' && period === 'tarde') return false;
+      if (f.key === 'startTimeTarde' && period === 'manha') return false;
+      return true;
+    });
   }
 
   function homeScreen() {
@@ -1354,7 +1641,7 @@
       <div class="ds-screen-head">
         <div class="ds-kicker">Central de impressos</div>
         <h1>Escolha o ambiente de trabalho</h1>
-        <p>Monte fichas, agendas e capas. Enfileire e imprima o lote de uma vez.</p>
+        <p>Monte fichas, agendas, capas, etiquetas e documentos. Enfileire e imprima o lote de uma vez.</p>
       </div>
       ${q.jobs ? `<div class="ds-queue-banner">
         <div><strong>Fila de impressão:</strong> ${q.jobs} item(ns) · ${q.sheets} folha(s)</div>
@@ -1377,6 +1664,12 @@
           <span class="ds-choice-icon" aria-hidden="true">C</span>
           <strong>Capa de documento</strong>
           <span>Capas de ficha e agenda (nome da capa, dentista e ano).</span>
+          <span class="ds-badge is-ok">Disponível</span>
+        </button>
+        <button type="button" class="ds-choice" data-ds="start" data-kind="doc">
+          <span class="ds-choice-icon" aria-hidden="true">D</span>
+          <strong>Documentos</strong>
+          <span>TCLE, anamnese, receita, orçamento, atestado, checklist e mais — A4 com marca.</span>
           <span class="ds-badge is-ok">Disponível</span>
         </button>
         <button type="button" class="ds-choice" data-ds="start" data-kind="label">
@@ -1408,18 +1701,26 @@
     const list = allTemplates()
       .filter((t) => t.kind === state.kind)
       .slice()
-      .sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || String(a.name).localeCompare(String(b.name), 'pt-BR'));
+      .sort((a, b) => {
+        const feat = Number(!!b.featured) - Number(!!a.featured);
+        if (feat !== 0) return feat;
+        // Documentos: manter a ordem aprovada (TCLE → … → comprovante)
+        if (state.kind === 'doc') return 0;
+        return String(a.name).localeCompare(String(b.name), 'pt-BR');
+      });
     const titles = {
       cover: 'Escolha o modelo de capa',
       label: 'Escolha o modelo de etiqueta',
       ficha: 'Escolha a ficha de paciente',
-      agenda: 'Escolha a agenda'
+      agenda: 'Escolha a agenda',
+      doc: 'Escolha o documento'
     };
     const hints = {
       cover: 'Capas Allan Roter: edite o nome da capa, o dentista e o ano.',
       label: 'Comece pela Etiqueta de envelope — é o modelo mais usado na recepção.',
       ficha: 'Clínico ou Ortodontia — o selo muda, os campos são os mesmos.',
-      agenda: 'CLÍNICO, ORTO ou CIRURGIA. Depois informe de qual dia até qual dia, o período e o papel.'
+      agenda: 'CLÍNICO, ORTO ou CIRURGIA. Depois informe de qual dia até qual dia, o período e o papel.',
+      doc: 'Modelos A4 com marca Allan Roter. Textos provisórios até o upload dos arquivos oficiais — já dão para prévia, fila e impressão.'
     };
     const title = titles[state.kind] || 'Escolha o modelo';
     const hint = hints[state.kind] || 'Toque no cartão do modelo. Você ainda poderá conferir tudo antes de imprimir.';
@@ -1450,16 +1751,21 @@
   function fillScreen() {
     const tpl = templateById(state.templateId);
     if (!tpl) return homeScreen();
-    const fields = tpl.fields || [];
+    const fields = visibleFields(tpl, state.fields);
     const isAgenda = tpl.layout === 'ar-agenda';
+    const isDoc = tpl.kind === 'doc' || tpl.layout === 'ar-doc';
     const isOrto = tpl.schedule === 'orto';
     const live = String(tpl.layout || '').startsWith('form-') || String(tpl.layout || '').startsWith('ar-') || tpl.id === 'cover-patient-folder';
     const help = isAgenda
-      ? `<strong>Modelo:</strong> ${esc(tpl.name)}. Marque os <em>dias de atendimento</em> do profissional — o calendário adapta só esses dias na janela escolhida.${isOrto ? ' Ortodontia: horários de 10 em 10 min (SEG–SÁB).' : ''}`
-      : `<strong>Modelo:</strong> ${esc(tpl.name)}. Nome do paciente sai em letras maiúsculas na impressão — não precisa digitar CAPS LOCK.`;
+      ? `<strong>Modelo:</strong> ${esc(tpl.name)}. Marque os <em>dias de atendimento</em> do profissional — o calendário adapta só esses dias na janela escolhida.${isOrto ? ' Ortodontia: horários de 10 em 10 min (SEG–SÁB).' : ' CLÍNICO/CIRURGIA: 30 min; escolha 1 ou 2 pacientes por horário e o horário de início.'}`
+      : isDoc
+        ? `<strong>Modelo:</strong> ${esc(tpl.name)}. Texto-base provisório com a marca Allan Roter — depois você troca pelo arquivo oficial.`
+        : `<strong>Modelo:</strong> ${esc(tpl.name)}. Nome do paciente sai em letras maiúsculas na impressão — não precisa digitar CAPS LOCK.`;
     const lead = isAgenda
       ? 'Informe o intervalo, marque os dias em que o profissional atende, o período, o papel e o dentista. A lista e a prévia atualizam sozinhas.'
-      : 'Campos com * são obrigatórios.';
+      : isDoc
+        ? 'Preencha paciente, data e o assunto. A prévia A4 atualiza ao vivo.'
+        : 'Campos com * são obrigatórios.';
     const liveHtml = isAgenda
       ? agendaPreviewStackHtml(tpl, state.fields, { id: 'ds-live-sheet', limit: 2 })
       : sheetWrapHtml(tpl, renderArtHtml(tpl, state.fields), 'ds-live-sheet');
@@ -1476,7 +1782,7 @@
       ${stepsHtml('fill')}
       <div class="ds-screen-head">
         <div class="ds-kicker">Passo 2 de 3 · ${esc(tpl.name)}</div>
-        <h1>${isAgenda ? 'Monte o período da agenda' : 'Preencha os dados'}</h1>
+        <h1>${isAgenda ? 'Monte o período da agenda' : (isDoc ? 'Preencha o documento' : 'Preencha os dados')}</h1>
         <p>${isAgenda
           ? 'De data tal até data tal + dias de atendimento: calculamos só os dias certos e a prévia.'
           : `Digite os dados. Telefone e CPF já saem formatados. ${live ? 'A prévia atualiza enquanto você digita.' : 'No próximo passo você confere a prévia.'}`}</p>
@@ -1484,7 +1790,7 @@
       <div class="ds-help">${help}</div>
       <div class="ds-workspace ${isWideArt ? 'is-wide-art' : ''}">
         <form class="ds-panel" id="ds-fill-form">
-          <h2>${isAgenda ? 'Período e impressão' : 'Informações'}</h2>
+          <h2>${isAgenda ? 'Período e impressão' : (isDoc ? 'Dados do documento' : 'Informações')}</h2>
           <p class="lead">${lead}</p>
           <div class="ds-form-grid">
             ${fields.map((f) => {
@@ -1513,14 +1819,15 @@
                 return `<div class="ds-field ${full}"><label for="ds-f-${esc(f.key)}">${esc(f.label)}</label>
                   <select id="ds-f-${esc(f.key)}" name="${esc(f.key)}" data-format="${esc(fmt)}" ${f.required ? 'required' : ''}>
                     <option value="">Selecione…</option>${opts}
-                  </select></div>`;
+                  </select>${f.hint ? `<small class="ds-field-hint">${esc(f.hint)}</small>` : ''}</div>`;
               }
               if (type === 'textarea' || (f.full && f.key === 'notes')) {
                 return `<div class="ds-field ${full}"><label for="ds-f-${esc(f.key)}">${esc(f.label)}</label>
-                  <textarea id="ds-f-${esc(f.key)}" name="${esc(f.key)}" maxlength="400" data-format="${esc(fmt)}" placeholder="${esc(f.placeholder || '')}">${val}</textarea></div>`;
+                  <textarea id="ds-f-${esc(f.key)}" name="${esc(f.key)}" maxlength="800" data-format="${esc(fmt)}" placeholder="${esc(f.placeholder || '')}">${val}</textarea></div>`;
               }
               return `<div class="ds-field ${full}"><label for="ds-f-${esc(f.key)}">${esc(f.label)}</label>
-                <input id="ds-f-${esc(f.key)}" name="${esc(f.key)}" type="${esc(type)}" value="${val}" maxlength="160" inputmode="${inputmode}" autocomplete="${autocomplete}" data-format="${esc(fmt)}" placeholder="${esc(f.placeholder || '')}" ${f.required ? 'required' : ''}></div>`;
+                <input id="ds-f-${esc(f.key)}" name="${esc(f.key)}" type="${esc(type)}" value="${val}" maxlength="160" inputmode="${inputmode}" autocomplete="${autocomplete}" data-format="${esc(fmt)}" placeholder="${esc(f.placeholder || '')}" ${f.required ? 'required' : ''}>
+                ${f.hint ? `<small class="ds-field-hint">${esc(f.hint)}</small>` : ''}</div>`;
             }).join('')}
           </div>
           ${isAgenda ? `<div id="ds-agenda-days">${agendaDaysSummaryHtml(state.fields, tpl)}</div>` : ''}
@@ -1531,7 +1838,7 @@
         </form>
         ${live ? `<section class="ds-panel ds-live-preview">
           <h2>Prévia ao vivo</h2>
-          <p class="lead">${isAgenda ? 'Folhas geradas a partir do intervalo (mostra até 2 aqui).' : 'Como fica a arte com os dados digitados.'}</p>
+          <p class="lead">${isAgenda ? 'Folhas geradas a partir do intervalo (mostra até 2 aqui).' : (isDoc ? 'Documento A4 com a marca — atualiza ao digitar.' : 'Como fica a arte com os dados digitados.')}</p>
           <div class="ds-preview-pad ${isWideArt ? 'is-wide' : ''}" id="ds-live-pad">${liveHtml}</div>
         </section>` : ''}
       </div>`;
@@ -1550,6 +1857,7 @@
     const packNote = (!isAgenda && size.pack === PACK_A4_LAND_2)
       ? ' · empacota até 2 por A4 deitada'
       : '';
+    const isDoc = tpl.kind === 'doc' || tpl.layout === 'ar-doc';
     const isWideArt = !isAgenda && tpl.kind === 'ficha' && w >= 200;
     const lead = isAgenda
       ? `${esc(tpl.name)} · ${Math.round(w)} × ${Math.round(h)} mm · ${sheetLabel(agendaSpec?.pages.length || 0)} · ${Number(state.print.copies) || 1} jogo(s)`
@@ -1559,7 +1867,7 @@
       : sheetWrapHtml(tpl, renderArtHtml(tpl, state.fields));
     const paperHint = isAgenda
       ? (state.fields.agendaPaper || 'A4')
-      : (size.pack === PACK_A4_LAND_2 ? 'A4 paisagem (empacotada)' : `${Math.round(w)}×${Math.round(h)} mm`);
+      : (isDoc ? 'A4' : (size.pack === PACK_A4_LAND_2 ? 'A4 paisagem (empacotada)' : `${Math.round(w)}×${Math.round(h)} mm`));
     return `
       ${stepsHtml('preview')}
       <div class="ds-screen-head">
@@ -1865,7 +2173,7 @@
   }
 
   function validateRequired(tpl, values) {
-    for (const f of tpl.fields || []) {
+    for (const f of visibleFields(tpl, values)) {
       if (f.required && !String(values[f.key] || '').trim()) {
         return `Preencha o campo: ${f.label.replace(' *', '')}`;
       }
@@ -2043,9 +2351,20 @@
       if (f.format === 'phone' || f.key === 'phone') values[f.key] = formatPhoneBr(values[f.key]);
       else if (f.format === 'cpf' || f.key === 'cpf') values[f.key] = formatCpf(values[f.key]);
     });
+    const prevPeriod = state.fields.period;
     state.fields = values;
     if (tpl?.layout === 'ar-agenda' && values.agendaPaper) {
       state.print.paper = values.agendaPaper;
+    }
+    // Período muda quais horários de início aparecem (CLÍNICO/CIRURGIA)
+    if (
+      tpl?.layout === 'ar-agenda'
+      && tpl.schedule !== 'orto'
+      && values.period
+      && values.period !== prevPeriod
+    ) {
+      render();
+      return;
     }
     const daysEl = document.getElementById('ds-agenda-days');
     if (daysEl && tpl?.layout === 'ar-agenda') daysEl.innerHTML = agendaDaysSummaryHtml(values, tpl);
@@ -2128,7 +2447,16 @@
         if (!state.fields.period) state.fields.period = 'ambos';
         if (!state.fields.agendaPaper) state.fields.agendaPaper = 'A4';
         if (!state.fields.serviceDays) state.fields.serviceDays = defaultServiceDays(tpl.schedule || 'clinico');
+        if (tpl.schedule !== 'orto') {
+          if (!state.fields.patientsPerSlot) state.fields.patientsPerSlot = '1';
+          if (!state.fields.startTimeManha) state.fields.startTimeManha = '08:00';
+          if (!state.fields.startTimeTarde) state.fields.startTimeTarde = '13:30';
+        }
         state.print.paper = state.fields.agendaPaper;
+      }
+      if (tpl.kind === 'doc') {
+        state.print.paper = 'A4';
+        if (!state.fields.dentist) state.fields.dentist = brandNow().doctor || 'Dr. Allan Roter';
       }
       state.screen = 'fill';
       render();
