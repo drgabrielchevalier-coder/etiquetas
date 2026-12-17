@@ -442,25 +442,56 @@
       ['doc-limpeza', 'Controle de limpeza e esterilização', 'Registro de limpeza / esterilização.', 'Registro de ciclo de limpeza, desinfecção e/ou esterilização de instrumentais e áreas, com responsável e horário.'],
       ['doc-checklist', 'Checklist clínico', 'Checklist de box / sala / procedimento.', 'Conferir itens antes e após o atendimento. Marque o que foi realizado e assine.'],
       ['doc-comprovante', 'Comprovante de pagamento', 'Recibo de valores recebidos.', 'Recebemos do(a) paciente o valor abaixo referente aos serviços odontológicos descritos.']
-    ].map(([id, name, blurb, intro], i) => ({
-      id,
-      kind: 'doc',
-      name,
-      blurb,
-      paper: 'A4',
-      layout: 'ar-doc',
-      featured: i < 6,
-      docIntro: intro,
-      fields: [
-        { key: 'patientName', label: 'Paciente *', required: true, format: 'name', full: true },
-        { key: 'cpf', label: 'CPF', format: 'cpf' },
-        { key: 'dentist', label: 'Dentista responsável', full: true, placeholder: 'Ex.: Dr. Allan Roter' },
-        { key: 'docDate', label: 'Data *', type: 'date', required: true },
-        { key: 'procedure', label: 'Procedimento / assunto', full: true, placeholder: 'Ex.: Extração, aparelho, clareamento…' },
-        { key: 'amount', label: 'Valor (R$) — se aplicável', placeholder: 'Ex.: 350,00' },
-        { key: 'body', label: 'Texto complementar', type: 'textarea', full: true, placeholder: 'Complemente o modelo padrão (opcional)' }
-      ]
-    })))
+    ].map(([id, name, blurb, intro], i) => {
+      const commonHead = [
+        { key: 'docDate', label: 'Data *', type: 'date', required: true }
+      ];
+      let fields;
+      if (id === 'doc-limpeza') {
+        fields = [
+          ...commonHead,
+          { key: 'cycleType', label: 'Tipo de ciclo *', required: true, full: true, placeholder: 'Ex.: Autoclave · desinfecção de superfície · limpeza de box' },
+          { key: 'areaOrLoad', label: 'Área / carga', full: true, placeholder: 'Ex.: Box 2 · instrumental cirúrgico · sala de esterilização' },
+          { key: 'startTime', label: 'Horário início', type: 'time' },
+          { key: 'endTime', label: 'Horário fim', type: 'time' },
+          { key: 'responsible', label: 'Responsável *', required: true, full: true, placeholder: 'Nome de quem executou / conferiu' },
+          { key: 'equipment', label: 'Equipamento / lote', full: true, placeholder: 'Ex.: Autoclave 01 · lote / ciclo nº' },
+          { key: 'body', label: 'Observações', type: 'textarea', full: true, placeholder: 'Anotações do ciclo (opcional)' }
+        ];
+      } else if (id === 'doc-checklist') {
+        fields = [
+          ...commonHead,
+          { key: 'roomOrBox', label: 'Box / sala *', required: true, full: true, placeholder: 'Ex.: Box 1 · sala cirúrgica' },
+          { key: 'dentist', label: 'Profissional', full: true, placeholder: 'Ex.: Dr. Allan Roter' },
+          { key: 'patientName', label: 'Paciente (se aplicável)', format: 'name', full: true },
+          { key: 'checkBefore', label: 'Itens — antes do atendimento', type: 'textarea', full: true, required: true, placeholder: 'Ex.: barreira / sugador / kit / RX / consentimento…' },
+          { key: 'checkAfter', label: 'Itens — após o atendimento', type: 'textarea', full: true, required: true, placeholder: 'Ex.: descarte / limpeza / reposição / anotações…' },
+          { key: 'body', label: 'Pendências / notas', type: 'textarea', full: true, placeholder: 'Opcional' }
+        ];
+      } else {
+        fields = [
+          { key: 'patientName', label: 'Paciente *', required: true, format: 'name', full: true },
+          { key: 'cpf', label: 'CPF', format: 'cpf' },
+          { key: 'dentist', label: 'Dentista responsável', full: true, placeholder: 'Ex.: Dr. Allan Roter' },
+          ...commonHead,
+          { key: 'procedure', label: 'Procedimento / assunto', full: true, placeholder: 'Ex.: Extração, aparelho, clareamento…' },
+          { key: 'amount', label: 'Valor (R$) — se aplicável', placeholder: 'Ex.: 350,00' },
+          { key: 'body', label: 'Texto complementar', type: 'textarea', full: true, placeholder: 'Complemente o modelo padrão (opcional)' }
+        ];
+      }
+      return {
+        id,
+        kind: 'doc',
+        name,
+        blurb,
+        paper: 'A4',
+        layout: 'ar-doc',
+        featured: i < 6,
+        docIntro: intro,
+        docVariant: id === 'doc-limpeza' ? 'limpeza' : (id === 'doc-checklist' ? 'checklist' : 'standard'),
+        fields
+      };
+    }))
   ];
 
   const DEFAULT_PRINT = {
@@ -1292,15 +1323,54 @@
     const amount = byKey.amount || '';
     const body = byKey.body || '';
     const clinic = clinicName();
-    const lines = [
-      ['Paciente', byKey.patientName],
-      ['CPF', byKey.cpf],
-      ['Dentista', byKey.dentist],
-      ['Data', dateShow],
-      ['Assunto', byKey.procedure]
-    ].filter(([, v]) => v);
-    const showAmount = amount || /orcamento|comprovante|pagamento/i.test(tpl.id || '');
-    return `<div class="ar-doc">
+    const variant = tpl.docVariant || 'standard';
+    let lines;
+    if (variant === 'limpeza') {
+      lines = [
+        ['Data', dateShow],
+        ['Ciclo', byKey.cycleType],
+        ['Área / carga', byKey.areaOrLoad],
+        ['Início', byKey.startTime],
+        ['Fim', byKey.endTime],
+        ['Responsável', byKey.responsible],
+        ['Equipamento / lote', byKey.equipment]
+      ].filter(([, v]) => v);
+    } else if (variant === 'checklist') {
+      lines = [
+        ['Data', dateShow],
+        ['Box / sala', byKey.roomOrBox],
+        ['Profissional', byKey.dentist],
+        ['Paciente', byKey.patientName]
+      ].filter(([, v]) => v);
+    } else {
+      lines = [
+        ['Paciente', byKey.patientName],
+        ['CPF', byKey.cpf],
+        ['Dentista', byKey.dentist],
+        ['Data', dateShow],
+        ['Assunto', byKey.procedure]
+      ].filter(([, v]) => v);
+    }
+    const showAmount = variant === 'standard' && (amount || /orcamento|comprovante|pagamento/i.test(tpl.id || ''));
+    const checklistBlocks = variant === 'checklist'
+      ? `<div class="ar-doc-checks">
+          <div class="ar-doc-check-block">
+            <h2>Antes do atendimento</h2>
+            ${byKey.checkBefore ? `<p>${esc(byKey.checkBefore)}</p>` : '<ul class="ar-doc-check-blank" aria-hidden="true"><li></li><li></li><li></li><li></li></ul>'}
+          </div>
+          <div class="ar-doc-check-block">
+            <h2>Após o atendimento</h2>
+            ${byKey.checkAfter ? `<p>${esc(byKey.checkAfter)}</p>` : '<ul class="ar-doc-check-blank" aria-hidden="true"><li></li><li></li><li></li><li></li></ul>'}
+          </div>
+        </div>`
+      : '';
+    const signLeft = variant === 'limpeza' || variant === 'checklist'
+      ? 'Conferido por'
+      : 'Assinatura do paciente / responsável';
+    const signRight = variant === 'limpeza' || variant === 'checklist'
+      ? 'Responsável / profissional'
+      : 'Assinatura do profissional';
+    return `<div class="ar-doc ${variant !== 'standard' ? `is-${variant}` : ''}">
       <header class="ar-doc-head">
         <div class="ar-doc-brand">${brandLogoHtml('agenda')}</div>
         <div class="ar-doc-head-text">
@@ -1315,18 +1385,19 @@
         ${showAmount ? `<div><dt>Valor (R$)</dt><dd class="${amount ? '' : 'is-blank'}">${esc(amount || '')}</dd></div>` : ''}
       </dl>
       <section class="ar-doc-body">
+        ${checklistBlocks}
         ${body
           ? `<p>${esc(body)}</p>`
-          : `<div class="ar-doc-lines" aria-hidden="true"></div>`}
+          : (variant === 'checklist' ? '' : `<div class="ar-doc-lines" aria-hidden="true"></div>`)}
       </section>
       <footer class="ar-doc-foot">
         <div class="ar-doc-sign">
           <span class="ar-doc-sign-line"></span>
-          <span>Assinatura do paciente / responsável</span>
+          <span>${esc(signLeft)}</span>
         </div>
         <div class="ar-doc-sign">
           <span class="ar-doc-sign-line"></span>
-          <span>Assinatura do profissional</span>
+          <span>${esc(signRight)}</span>
         </div>
       </footer>
       <p class="ar-doc-note">Placeholder até o upload do modelo oficial da clínica. Pode enfileirar e imprimir normalmente.</p>

@@ -828,6 +828,21 @@ body.doc-studio-body{
 .ar-doc-note{
   margin:4mm 0 0;font-size:6.5pt;color:#889;letter-spacing:.04em;text-align:center;
 }
+.ar-doc-checks{display:grid;grid-template-columns:1fr 1fr;gap:4mm;margin-bottom:3mm}
+.ar-doc-check-block{
+  border:0.3mm solid #e0d8cc;border-radius:1.2mm;padding:3mm;background:#fffefb;min-height:42mm;
+}
+.ar-doc-check-block h2{
+  margin:0 0 2mm;font-size:8pt;letter-spacing:.08em;text-transform:uppercase;color:var(--ar-gold-deep);
+}
+.ar-doc-check-block p{margin:0;font-size:9pt;line-height:1.45;white-space:pre-wrap}
+.ar-doc-check-blank{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3.2mm}
+.ar-doc-check-blank li{
+  min-height:4.2mm;border-bottom:.3mm solid #d5cdc0;display:flex;align-items:center;gap:2mm;
+}
+.ar-doc-check-blank li::before{
+  content:"";width:3.2mm;height:3.2mm;border:.3mm solid #889;border-radius:.4mm;flex:0 0 auto;
+}
 
 @media print{
   .ar-ficha,.ar-label-short,.ar-spine,.ar-doc{box-shadow:none;border-radius:0}
